@@ -1,19 +1,19 @@
-name: Bug Report
-description: 报告一个 bug
+name: Bug Report / Bug 报告
+description: 报告一个 bug / Report a bug
 labels: ["type/bug"]
 body:
   - type: textarea
     attributes:
-      label: 描述
-      description: 发生了什么
+      label: 描述 / Description
+      description: 发生了什么 / What happened?
     validations:
       required: true
   - type: textarea
     attributes:
-      label: 复现步骤
+      label: 复现步骤 / Steps to Reproduce
   - type: textarea
     attributes:
-      label: 期望行为
+      label: 期望行为 / Expected Behavior
   - type: textarea
     attributes:
-      label: 环境信息
+      label: 环境信息 / Environment
