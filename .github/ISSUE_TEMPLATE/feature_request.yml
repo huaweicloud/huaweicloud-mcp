@@ -1,13 +1,13 @@
-name: Feature Request
-description: 请求一个新功能
+name: Feature Request / 功能请求
+description: 请求一个新功能 / Request a new feature
 labels: ["type/feature"]
 body:
   - type: textarea
     attributes:
-      label: 描述
-      description: 你希望添加什么功能
+      label: 描述 / Description
+      description: 你希望添加什么功能 / What feature would you like to add?
     validations:
       required: true
   - type: textarea
     attributes:
-      label: 使用场景
+      label: 使用场景 / Use Case
