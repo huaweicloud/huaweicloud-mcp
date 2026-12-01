@@ -2,7 +2,7 @@
   "mcpServers": {
     "mcp_huaweicloud_rds_supabase_mgr": {
       "command": "uv",
-      "args": ["--directory", "<仓库路径>/server/mcp_huaweicloud_rds_supabase_mgr",
+      "args": ["--directory", "<repo-path>/server/mcp_huaweicloud_rds_supabase_mgr",
                "run", "mcp-huaweicloud-rds-supabase-mgr"],
       "env": {
         "HUAWEICLOUD_ACCESS_KEY": "REPLACE_WITH_ACCESS_KEY",
