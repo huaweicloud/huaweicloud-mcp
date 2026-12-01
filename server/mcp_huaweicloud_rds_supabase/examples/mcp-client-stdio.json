@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "rds-supabase": {
+      "command": "uv",
+      "args": [
+        "--directory", "<repo-path>/server/mcp_huaweicloud_rds_supabase",
+        "run", "mcp-huaweicloud-rds-supabase"
+      ],
+      "env": {
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_URL": "http(s)://<rds_supabase_eip>:<rds_supabase_port>",
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY": "REPLACE_WITH_ANON_KEY",
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY": "REPLACE_WITH_SERVICE_ROLE_KEY",
+        "HUAWEICLOUD_MCP_READ_ONLY": "false"
+      }
+    }
+  }
+}
