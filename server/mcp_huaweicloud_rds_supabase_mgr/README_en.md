@@ -970,7 +970,7 @@ must never be filed in public issues.
   Auth plan reconciliation
 - [Local secret I/O](docs/LOCAL_REQUESTS.md) — the sensitive-request
   reference mechanism
-- [SDK mode](docs/SDK.md), [migration notes](docs/MIGRATION.md)
+- [SDK mode](docs/SDK.md)
 - [docs/legacy/](docs/legacy/) — archived offline Windows delivery process
 
 

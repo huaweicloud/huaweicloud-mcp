@@ -28,6 +28,11 @@
 - **[GaussDB MCP](server/mcp_huaweicloud_gaussdb/README.md)**：主要能力包含实例管理、备份、参数管理、慢 SQL 分析和监控。
 - **[RDS PG MCP](server/mcp_huaweicloud_rds_pg/README.md)**：RDS for PostgreSQL 实例全生命周期运维——实例（创建/重启/停机/变配/扩容）、备份、库账号与授权、网络与安全组/EIP、监控告警、日志、参数、插件。全部写工具两段式提交（预览 → `confirm=true` + plan_id 执行）、PlanStore 重放保护、生产实例保护名单。
 
+### AI应用
+
+- **[RDS Supabase 管理面 MCP](server/mcp_huaweicloud_rds_supabase_mgr/README.md)**：RDS Supabase云托管BaaS开发平台的应用全生命周期编排（58 个工具）——创建编排与场景化创建（新建实例或挂载已有 PostgreSQL）、规格/磁盘/网络/安全组发现、EIP 购买与绑定、SSL 证书盘点与购买、OBS 存储对接、邮箱与 GitHub 登录配置、API Key 受控交付、包周期订单支付、应用与托管实例启停重启、密码/SSL/安全组变更、应用删除与关联资源清理。写操作一律两段式提交（预览 → `confirm=true` + plan_id 执行），密钥值不进对话，删除类四层防误校验。
+- **[RDS Supabase 数据面 MCP](server/mcp_huaweicloud_rds_supabase/README.md)**：RDS Supabase云托管BaaS开发平台的数据库面操作（38 个工具）——经 Kong 网关执行 SQL 与部署 init.sql 迁移（加固版 `execute_sql` RPC + 库内只读语句白名单，不直连数据库）、表结构/索引/外键/RLS/触发器/函数查询、Auth 用户管理、Storage 存储桶配置、安全与性能体检、EXPLAIN 执行计划分析。READ/WRITE/DANGEROUS 风险分道、只读模式、保护名单、JSONL 审计与输出脱敏全程生效。
+
 ## 开发者文档
 
 完整开发指南见 [docs/development/](docs/development/README.md)，按功能特性拆为 10 篇：核心包逐模块 API、

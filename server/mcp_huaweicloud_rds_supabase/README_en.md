@@ -81,14 +81,6 @@ Database / self-hosted Supabase on managed PostgreSQL / operations automation.
 | `get_index_stats` | Per-index usage statistics | READ | — |
 | `get_vector_index_stats` | Vector index usage statistics | READ | — |
 | `explain_query` | EXPLAIN a query with optional ANALYZE | READ | ANALYZE actually executes the statement (writes included) |
-Seven tools mutate state (`WRITE`): `execute_sql`,
-`generate_typescript_types`, `rebuild_hooks`, `delete_auth_user`,
-`create_auth_user`, `update_auth_user` and `update_storage_config`. Upstream
-tools carry no `confirm` parameter, so no tool is classified DANGEROUS — the
-default behaviour stays identical to the TypeScript server. Operators who
-want explicit confirmation can add a `confirm` guardrail rule (see
-Configuration) without changing tool signatures.
-
 
 ### execute_sql channel and the hardened function
 

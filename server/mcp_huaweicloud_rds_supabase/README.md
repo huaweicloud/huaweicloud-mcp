@@ -74,12 +74,6 @@ client）、三级风险护栏（READ / WRITE / DANGEROUS 车道、只读模式�
 | `get_index_stats` | 单索引使用统计 | READ | — |
 | `get_vector_index_stats` | 向量索引使用统计 | READ | — |
 | `explain_query` | EXPLAIN（可选 ANALYZE） | READ | ANALYZE 模式会实际执行语句（含写操作） |
-7 个工具改变状态（`WRITE`）：`execute_sql`、`generate_typescript_types`、
-`rebuild_hooks`、`delete_auth_user`、`create_auth_user`、`update_auth_user`、
-`update_storage_config`。上游工具不带
-`confirm` 参数，因此没有工具归入 DANGEROUS——默认行为与 TypeScript 服务器完全一致。
-需要显式二次确认的运维方可加 `confirm` guardrail 规则（见配置），不改变工具签名。
-
 
 ### execute_sql 通道与加固函数
 

@@ -737,7 +737,7 @@ MCP 工具列表。
 - [工具契约](docs/TOOL_CONTRACTS.md)——输入输出与确认语义的权威定义
 - [恢复规则](docs/RECOVERY.md)、[核对契约](docs/RECONCILIATION.md)——异常分流与 Auth 计划核对
 - [本地秘密输入输出](docs/LOCAL_REQUESTS.md)——敏感请求引用机制
-- [SDK 模式](docs/SDK.md)、[迁移说明](docs/MIGRATION.md)
+- [SDK 模式](docs/SDK.md)
 - [docs/legacy/](docs/legacy/)——已归档的 Windows 离线交付流程
 
 
