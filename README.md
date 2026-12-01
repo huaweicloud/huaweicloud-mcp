@@ -26,6 +26,7 @@
 ### 数据库
 
 - **[GaussDB MCP](server/mcp_huaweicloud_gaussdb/README.md)**：主要能力包含实例管理、备份、参数管理、慢 SQL 分析和监控。
+- **[RDS PG MCP](server/mcp_huaweicloud_rds_pg/README.md)**：RDS for PostgreSQL 实例全生命周期运维——实例（创建/重启/停机/变配/扩容）、备份、库账号与授权、网络与安全组/EIP、监控告警、日志、参数、插件。全部写工具两段式提交（预览 → `confirm=true` + plan_id 执行）、PlanStore 重放保护、生产实例保护名单。
 
 ## 开发者文档
 
