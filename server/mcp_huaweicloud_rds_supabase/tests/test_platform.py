@@ -94,7 +94,7 @@ UPDATED_BUCKET: dict[str, Any] = {
 SQL_ERROR = {"error": {"message": "permission denied for table pg_publication", "code": "42501"}}
 
 NONE_SOURCE_MESSAGE = (
-    "Log access not available for {service}. Self-hosted installations may need to configure "
+    "Log access not available for {service}. This deployment may need to configure "
     "the analytics stack or enable PostgreSQL CSV logging."
 )
 

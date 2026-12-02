@@ -8,7 +8,7 @@
 
 ## 概述
 
-该服务把华为云 RDS Supabase 应用的全生命周期管理能力封装为 MCP 工具，覆盖创建编排与场景化创建（托管实例两种来源）、网络与安全组规格、EIP 购买与绑定、SSL 证书查询与购买、OBS 存储对接、认证与登录配置、API Key 交付、包周期订单、应用启停与重启（应用与托管实例两层）、安全组绑定修改、SSL/密码/安全组规则等日常变更以及变更与删除，供 AgentArts 及其他 MCP 客户端调用；凭据一律经华为云 SDK Core 签名注入；stdio 与 Streamable HTTP 两种传输共用同一套工具、安全护栏与输出协议。写操作一律以预览/确认双段执行，敏感字段经本地请求文件承载，不进入对话；需要全局只读拦截时由客户经 `HUAWEICLOUD_MCP_READ_ONLY` 按安全场景自行开启（默认关闭）。发现与编排结果附图表化输出（visual），供直接查阅。本服务仅覆盖管理面（control plane），不执行 SQL 与数据操作；数据面由独立服务 `server/mcp_huaweicloud_rds_supabase` 承担，两者分开交付、互不替换。
+该服务把华为云 RDS Supabase 应用的全生命周期管理能力封装为 MCP 工具，覆盖创建编排与场景化创建（托管实例两种来源）、网络与安全组规格、EIP 购买与绑定、SSL 证书查询与购买、OBS 存储对接、认证与登录配置、API Key 交付、包周期订单、应用启停与重启（应用与托管实例两层）、安全组绑定修改、SSL/密码/安全组规则等日常变更以及变更与删除，供 AgentArts 及其他 MCP 客户端调用；凭据一律经华为云 SDK Core 签名注入；stdio 与 Streamable HTTP 两种传输共用同一套工具、安全护栏与输出协议。写操作一律以预览/确认双段执行，敏感字段经本地请求文件承载，不进入对话；需要全局只读拦截时由客户经 `HUAWEICLOUD_MCP_READ_ONLY` 按安全场景自行开启（默认关闭）。发现与编排结果附图表化输出（visual），供直接查阅。本服务仅覆盖管理面（control plane），不执行 SQL 与数据操作。
 
 
 ## 分类
@@ -738,7 +738,6 @@ MCP 工具列表。
 - [恢复规则](docs/RECOVERY.md)、[核对契约](docs/RECONCILIATION.md)——异常分流与 Auth 计划核对
 - [本地秘密输入输出](docs/LOCAL_REQUESTS.md)——敏感请求引用机制
 - [SDK 模式](docs/SDK.md)
-- [docs/legacy/](docs/legacy/)——已归档的 Windows 离线交付流程
 
 
 ## 许可证

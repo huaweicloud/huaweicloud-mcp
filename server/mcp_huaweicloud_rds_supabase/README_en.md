@@ -10,34 +10,20 @@ derivation chain of the upstream TypeScript project).
 
 ## Overview
 
-This server runs on the shared
-`huaweicloud_mcp_core` runtime: three-layer architecture (tools → service →
-client), three-tier risk guardrails (READ / WRITE / DANGEROUS lanes, read-only
-mode, protection lists, structured audit), and a hardened in-database
-`execute_sql` RPC function. All tool names, parameters, defaults, return
-shapes and error messages are kept identical to the upstream TypeScript
-server; the adaptation adds the platform guardrail layer on top.
+Huawei Cloud RDS Supabase is a fully-managed Supabase service running on Huawei Cloud RDS PostgreSQL: the data API (PostgREST), authentication (GoTrue), storage, realtime and vector search (pgvector) are available out of the box — applications ship without a backend of their own.
 
+This MCP server is the data-plane management entry point for that service. Once connected to an instance, an AI assistant handles day-to-day operations in natural language: inspecting database structure, deploying init.sql migrations, managing auth users, configuring storage buckets, and running security and performance checks. Every operation goes through the Kong gateway as a hardened RPC — no direct database connection — with READ / WRITE risk lanes, a read-only mode, guardrail rules, audit logging and output masking built in.
 
 ## Category
 
-Database / self-hosted Supabase on managed PostgreSQL / operations automation.
+Database / Huawei Cloud RDS Supabase fully-managed service / operations automation.
 
 ## Features
 
-- 38 tools across six families — database, project, auth users, storage,
-  platform and inspection — with stable names, parameters, defaults, return
-  shapes and error messages.
-- SQL execution over the Kong gateway via the hardened `execute_sql` RPC
-  (service-role key) with an in-database `read_only` statement whitelist;
-  direct database connections are not supported.
-- Shared-core guardrails: risk lanes per tool, read-only mode, guardrail rules
-  (block / confirm / warn), protected lists, JSONL audit, output masking.
-- Tools-config whitelist (`{"enabledTools": [...]}`) with upstream fallback
-  semantics.
-- Startup probe of the `execute_sql` RPC function (deploy it once via the
-  management console).
-- Dual transport (stdio and Streamable HTTP) with the standard runner.
+- **37 tools across six capability domains**: structure inspection (tables, columns, indexes, constraints, foreign keys, RLS policies, triggers, functions), SQL execution (single-transaction init.sql migrations), auth-user management (GoTrue admin API), storage configuration, platform health (advisors, connections, statistics snapshots), and deep inspection (function/trigger definitions, index and vector statistics, cron history, slow-query execution plans).
+- **Hardened SQL channel**: the `execute_sql` RPC runs with the service-role key under an in-database `read_only` statement whitelist; the function is probed at startup and alarms until it is deployed.
+- **Safety guardrails**: READ / WRITE risk lanes, read-only mode, guardrail rules (block / confirm / warn), protected lists, JSONL audit logging, output masking, plus an optional tool whitelist (`{"enabledTools": [...]}`).
+- **Dual transport**: stdio and Streamable HTTP — works with any MCP client.
 
 
 ## Available Tools
@@ -98,7 +84,7 @@ for it at startup and logs a warning until it is deployed.
 ### Prerequisites
 
 - Python 3.10+ and [uv](https://docs.astral.sh/uv/)
-- A running RDS Supabase (or self-hosted Supabase) instance
+- A running RDS Supabase instance
 - An anon key plus a service-role key (SQL channel + auth admin API);
   direct database connections are not supported
 - Optional: Supabase CLI on PATH (`generate_typescript_types`)

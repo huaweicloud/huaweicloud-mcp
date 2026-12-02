@@ -9,28 +9,20 @@
 
 ## 概述
 
-本服务器运行在共享 `huaweicloud_mcp_core` 运行时上：三层架构（tools → service →
-client）、三级风险护栏（READ / WRITE / DANGEROUS 车道、只读模式、保护名单、结构化审计）
-与库内加固版 `execute_sql` RPC 函数。全部工具名、参数、默认值、返回结构与错误消息与
-上游 TypeScript 服务器保持一致；适配层在其上叠加平台护栏。
+华为云 RDS Supabase 是运行在华为云 RDS PostgreSQL 之上的全托管 Supabase 服务：数据 API（PostgREST）、认证（GoTrue）、存储（Storage）、实时推送（Realtime）与向量检索（pgvector）开箱即用，应用端无需搭建后端。
 
+本 MCP 服务器是这套服务的数据面管理入口——AI 助手接入实例后，用自然语言即可完成日常运维：查询数据库结构、部署 init.sql 迁移、管理登录用户、配置存储桶、执行安全与性能体检。全部操作经 Kong 网关以加固 RPC 执行，不直连数据库；工具按 READ / WRITE 分级，支持只读模式、guardrail 规则、审计日志与输出脱敏。
 
 ## 分类
 
-数据库 / 托管 PostgreSQL 上的自建 Supabase / 运维自动化。
+数据库 / 华为云 RDS Supabase 全托管服务 / 运维自动化。
 
 ## 功能
 
-- 38 个工具覆盖六大类——database / project / auth users / storage / platform /
-  inspection——名称、参数、默认值、返回结构与错误消息稳定一致。
-- 经 Kong 网关的 SQL 执行：加固版 `execute_sql` RPC（service-role 密钥）+ 库内
-  `read_only` 语句白名单；不支持直连数据库。
-- 共享核护栏：每工具风险车道、只读模式、guardrail 规则（block / confirm / warn）、
-  保护名单、JSONL 审计、输出脱敏。
-- tools-config 白名单（`{"enabledTools": [...]}`），语义与上游回退行为一致。
-- 启动期探测加固版 `execute_sql` 函数：经管理控制台部署一次（见 execute_sql 章节），
-  缺失时告警直至部署完成。
-- 双传输（stdio 与 Streamable HTTP），标准运行入口。
+- **37 个工具、六大能力域**：结构查询（表、列、索引、约束、外键、RLS 策略、触发器、函数）、SQL 执行（init.sql 迁移单事务部署）、认证用户管理（GoTrue 管理 API）、存储配置、平台体检（advisors、连接与统计快照）、深度巡检（函数与触发器定义、索引与向量统计、定时任务历史、慢查询执行计划）。
+- **加固 SQL 通道**：`execute_sql` 加固 RPC 经 service-role 密钥调用，受库内 `read_only` 语句白名单约束；启动期自动探测该函数，未部署时持续告警。
+- **安全护栏**：READ / WRITE 风险分级、只读模式、guardrail 规则（block / confirm / warn）、保护名单、JSONL 审计日志、输出脱敏；支持启用工具白名单（`{"enabledTools": [...]}`）。
+- **双传输接入**：stdio 与 Streamable HTTP，任一 MCP 客户端可接入。
 
 
 ## 工具清单
@@ -89,7 +81,7 @@ client）、三级风险护栏（READ / WRITE / DANGEROUS 车道、只读模式�
 ### 前置条件
 
 - Python 3.10+ 与 [uv](https://docs.astral.sh/uv/)
-- 运行中的 RDS Supabase（或自建 Supabase）实例
+- 运行中的 RDS Supabase 实例
 - anon 密钥；执行 SQL 与 auth 管理需 service-role 密钥（唯一特权通道）
 - 不支持直连数据库
 - 可选：PATH 中的 Supabase CLI（`generate_typescript_types`）

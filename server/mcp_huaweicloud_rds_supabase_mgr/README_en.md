@@ -27,9 +27,7 @@ interception (`HUAWEICLOUD_MCP_READ_ONLY`, off by default) for their own
 security scenarios.
 Discovery and arrangement results carry chart-rendered output (visual) for
 direct inspection. This server covers the control plane only and performs
-no SQL or data operations; the data plane is a separate service,
-`server/mcp_huaweicloud_rds_supabase`, delivered separately — neither substitutes
-for the other.
+no SQL or data operations.
 
 
 ## Category
@@ -971,7 +969,6 @@ must never be filed in public issues.
 - [Local secret I/O](docs/LOCAL_REQUESTS.md) — the sensitive-request
   reference mechanism
 - [SDK mode](docs/SDK.md)
-- [docs/legacy/](docs/legacy/) — archived offline Windows delivery process
 
 
 ## License
