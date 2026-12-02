@@ -18,7 +18,10 @@ async def list_storage_buckets() -> Any:
     """Lists all storage buckets in the project.
 
     Scenario: inspect bucket configuration, size limits and allowed MIME
-    types before uploading files or tightening access.
+    types before uploading files or tightening access. The catalog is the
+    Storage API's own storage.buckets table read through the SQL RPC
+    channel; buckets wired from external OBS storage are managed by the
+    management-plane MCP and do not appear here.
 
     Args:
         (none)

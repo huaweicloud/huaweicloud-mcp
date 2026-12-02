@@ -20,7 +20,7 @@ Database / Huawei Cloud RDS Supabase fully-managed service / operations automati
 
 ## Features
 
-- **37 tools across six capability domains**: structure inspection (tables, columns, indexes, constraints, foreign keys, RLS policies, triggers, functions), SQL execution (single-transaction init.sql migrations), auth-user management (GoTrue admin API), storage configuration, platform health (advisors, connections, statistics snapshots), and deep inspection (function/trigger definitions, index and vector statistics, cron history, slow-query execution plans).
+- **36 tools across six capability domains**: structure inspection (tables, columns, indexes, constraints, foreign keys, RLS policies, triggers, functions), SQL execution (single-transaction init.sql migrations), auth-user management (GoTrue admin API), storage configuration, platform health (advisors, connections, statistics snapshots), and deep inspection (function/trigger definitions, index and vector statistics, cron history, slow-query execution plans).
 - **Hardened SQL channel**: the `execute_sql` RPC runs with the service-role key under an in-database `read_only` statement whitelist; the function is probed at startup and alarms until it is deployed.
 - **Safety guardrails**: READ / WRITE risk lanes, read-only mode, guardrail rules (block / confirm / warn), protected lists, JSONL audit logging, output masking, plus an optional tool whitelist (`{"enabledTools": [...]}`).
 - **Dual transport**: stdio and Streamable HTTP — works with any MCP client.
@@ -36,7 +36,6 @@ Database / Huawei Cloud RDS Supabase fully-managed service / operations automati
 | `get_database_connections` | Active client backends from pg_stat_activity | READ | — |
 | `get_database_stats` | pg_stat_database + bgwriter stats snapshot | READ | On PostgreSQL >= 17 the checkpoint columns come from pg_stat_checkpointer under their historical names; `buffers_backend`/`buffers_backend_fsync` are reported only on <= 16; the payload includes `server_version_num` |
 | `get_project_url` | Return the configured Supabase project URL | READ | — |
-| `generate_typescript_types` | Generate TS types via the Supabase CLI | WRITE | Requires the Supabase CLI on PATH |
 | `rebuild_hooks` | Restart the pg_net worker | WRITE | Requires the pg_net extension |
 | `verify_jwt_secret` | Check whether the JWT secret is configured | READ | — |
 | `list_auth_users` | List users via the auth admin API | READ | — |
@@ -87,7 +86,6 @@ for it at startup and logs a warning until it is deployed.
 - A running RDS Supabase instance
 - An anon key plus a service-role key (SQL channel + auth admin API);
   direct database connections are not supported
-- Optional: Supabase CLI on PATH (`generate_typescript_types`)
 
 
 **Linux/macOS:**

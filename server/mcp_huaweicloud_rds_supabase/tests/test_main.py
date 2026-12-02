@@ -83,7 +83,7 @@ async def test_tools_config_without_path_enables_all(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     await apply_tools_config(None, mcp)
-    assert len(await mcp.list_tools()) == 37
+    assert len(await mcp.list_tools()) == 36
     assert "enabling all available tools." in capsys.readouterr().err
 
 
@@ -112,7 +112,7 @@ async def test_tools_config_invalid_format_falls_back_to_all(
     config.write_text('{"enabledTools": "not-a-list"}', encoding="utf-8")
     await apply_tools_config(str(config), mcp)
     captured = capsys.readouterr()
-    assert len(await mcp.list_tools()) == 37
+    assert len(await mcp.list_tools()) == 36
     assert "Falling back to enabling all tools due to config error." in captured.err
     assert 'Invalid config file format. Expected { "enabledTools": ["tool1", ...] }.' in (
         captured.err
@@ -126,7 +126,7 @@ async def test_tools_config_non_string_entries_fall_back_to_all(
     config.write_text('{"enabledTools": ["list_tables", 42]}', encoding="utf-8")
     await apply_tools_config(str(config), mcp)
     captured = capsys.readouterr()
-    assert len(await mcp.list_tools()) == 37
+    assert len(await mcp.list_tools()) == 36
     assert (
         'Invalid config file content. "enabledTools" must be an array of strings.' in captured.err
     )
@@ -137,7 +137,7 @@ async def test_tools_config_missing_file_falls_back_to_all(
 ) -> None:
     await apply_tools_config(str(tmp_path / "missing.json"), mcp)
     captured = capsys.readouterr()
-    assert len(await mcp.list_tools()) == 37
+    assert len(await mcp.list_tools()) == 36
     assert "Tool configuration file not found at" in captured.err
     assert "Falling back to enabling all tools due to config error." in captured.err
 
@@ -194,7 +194,6 @@ _ALL_TOOL_NAMES = [
     "get_database_connections",
     "get_database_stats",
     "get_project_url",
-    "generate_typescript_types",
     "rebuild_hooks",
     "verify_jwt_secret",
     "list_auth_users",

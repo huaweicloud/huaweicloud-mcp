@@ -1,19 +1,14 @@
 # Copyright (c) 2026 Huawei Technologies Co., Ltd.
 # SPDX-License-Identifier: MIT
 
-"""Project URL, JWT secret, type generation and pg_net hook services."""
+"""Project URL, JWT secret and pg_net hook services."""
 
-import re
 import sys
 from typing import Any
 
 from ..client.rds_supabase_client import RdsSupabaseClient
 from ..settings import RdsSupabaseSettings
 from . import support
-
-_SCHEMA_NAME_PATTERN = re.compile(r"^[a-zA-Z_][a-zA-Z0-9_-]*$")
-_SCHEMA_DISPLAY_PATTERN = re.compile(r"[^\w-]", re.ASCII)
-_WINDOWS_DRIVE_PATTERN = re.compile(r"^/[a-zA-Z]:")
 
 
 def _log(message: str) -> None:
@@ -65,26 +60,3 @@ class ProjectService:
                 "success": False,
                 "message": f"Exception attempting to restart pg_net worker: {error_message}",
             }
-
-    async def generate_typescript_types(
-        self,
-        *,
-        included_schemas: list[str] | None = None,
-        output_filename: str = "database.types.ts",
-        output_path: str,
-    ) -> dict[str, Any]:
-        """Report that type generation is unavailable (no direct connection).
-
-        The upstream implementation shells out to the Supabase CLI against a
-        direct database connection; direct connections are not supported on
-        this deployment (0.4.0), so the tool answers with a structured
-        failure pending a rework decision.
-        """
-        return {
-            "success": False,
-            "message": (
-                "Error: Direct database connections are not supported on this "
-                "deployment. Cannot generate types."
-            ),
-            "platform": sys.platform,
-        }

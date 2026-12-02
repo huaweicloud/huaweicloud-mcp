@@ -337,6 +337,17 @@ async def test_list_rls_policies_default_query_has_base_exclusion() -> None:
     assert "WHERE n.nspname NOT IN ('pg_catalog', 'information_schema', 'pg_toast')" in query
 
 
+async def test_list_rls_policies_public_role_fallback_in_query() -> None:
+    # TO PUBLIC policies carry an empty polroles array; the roles expression
+    # must map that to ['public'] (an empty ARRAY() subquery is not NULL, so
+    # a COALESCE fallback would never fire and live callers saw []).
+    service = _service()
+    await service.list_rls_policies()
+    query = service._client.calls[0][1]["query"]
+    assert "cardinality(pol.polroles) = 0" in query
+    assert "ARRAY['public']::text[]" in query
+
+
 async def test_list_rls_policies_applies_filters() -> None:
     service = _service()
     await service.list_rls_policies(schema="public", table="students")

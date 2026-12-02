@@ -16,9 +16,9 @@ from tests.conftest import FakeRdsSupabaseClient, make_settings
 
 PUBLICATIONS: list[dict[str, Any]] = [
     {
-        "oid": 16384,
+        "oid": "16384",
         "pubname": "supabase_realtime",
-        "pubowner": 10,
+        "pubowner": "10",
         "puballtables": True,
         "pubinsert": True,
         "pubupdate": True,
@@ -135,15 +135,20 @@ def _sequenced_service(outcomes: list[Any]) -> PlatformService:
 # ------------------------------------------------------ list_realtime_publications
 
 
-async def test_list_realtime_publications_reports_unsupported_channel() -> None:
-    service = _service()
+async def test_list_realtime_publications_returns_rows_via_rpc() -> None:
+    service = _sequenced_service([list(PUBLICATIONS)])
+    assert await service.list_realtime_publications() == PUBLICATIONS
+    query = service._client.calls[0][1]["query"]
+    assert "FROM pg_catalog.pg_publication" in query
+    assert "ORDER BY pubname" in query
+    assert service._client.calls[0][1]["read_only"] is True
+
+
+async def test_list_realtime_publications_raises_upstream_error() -> None:
+    service = _sequenced_service([SQL_ERROR])
     with pytest.raises(McpToolError) as exc_info:
         await service.list_realtime_publications()
-    assert exc_info.value.code == "MCP_UNSUPPORTED_OPERATION"
-    assert exc_info.value.message == (
-        "Direct database connections are not supported on this deployment; "
-        "list_realtime_publications is pending an RPC-channel rework."
-    )
+    assert "permission denied" in exc_info.value.message
 
 
 # --------------------------------------------------------------- list_cron_jobs

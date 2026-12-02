@@ -19,7 +19,7 @@
 
 ## 功能
 
-- **37 个工具、六大能力域**：结构查询（表、列、索引、约束、外键、RLS 策略、触发器、函数）、SQL 执行（init.sql 迁移单事务部署）、认证用户管理（GoTrue 管理 API）、存储配置、平台体检（advisors、连接与统计快照）、深度巡检（函数与触发器定义、索引与向量统计、定时任务历史、慢查询执行计划）。
+- **36 个工具、六大能力域**：结构查询（表、列、索引、约束、外键、RLS 策略、触发器、函数）、SQL 执行（init.sql 迁移单事务部署）、认证用户管理（GoTrue 管理 API）、存储配置、平台体检（advisors、连接与统计快照）、深度巡检（函数与触发器定义、索引与向量统计、定时任务历史、慢查询执行计划）。
 - **加固 SQL 通道**：`execute_sql` 加固 RPC 经 service-role 密钥调用，受库内 `read_only` 语句白名单约束；启动期自动探测该函数，未部署时持续告警。
 - **安全护栏**：READ / WRITE 风险分级、只读模式、guardrail 规则（block / confirm / warn）、保护名单、JSONL 审计日志、输出脱敏；支持启用工具白名单（`{"enabledTools": [...]}`）。
 - **双传输接入**：stdio 与 Streamable HTTP，任一 MCP 客户端可接入。
@@ -35,7 +35,6 @@
 | `get_database_connections` | pg_stat_activity 活跃客户端后端 | READ | — |
 | `get_database_stats` | pg_stat_database + bgwriter 统计快照 | READ | PG ≥17 的 checkpoint 列由 pg_stat_checkpointer 提供（沿用历史字段名）；`buffers_backend`/`buffers_backend_fsync` 仅 ≤PG16 返回；返回体含 `server_version_num` |
 | `get_project_url` | 返回配置的 Supabase 项目 URL | READ | — |
-| `generate_typescript_types` | 经 Supabase CLI 生成 TS 类型 | WRITE | 依赖 PATH 中的 Supabase CLI |
 | `rebuild_hooks` | 重启 pg_net worker | WRITE | 需安装 pg_net 扩展 |
 | `verify_jwt_secret` | 检查 JWT secret 是否配置 | READ | — |
 | `list_auth_users` | 经 auth admin API 列出用户 | READ | — |
@@ -84,7 +83,6 @@
 - 运行中的 RDS Supabase 实例
 - anon 密钥；执行 SQL 与 auth 管理需 service-role 密钥（唯一特权通道）
 - 不支持直连数据库
-- 可选：PATH 中的 Supabase CLI（`generate_typescript_types`）
 
 **Linux/macOS 安装 uv：**
 

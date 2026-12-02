@@ -179,11 +179,12 @@ _LIST_RLS_POLICIES_SQL = """
                     WHEN true THEN 'PERMISSIVE'
                     ELSE 'RESTRICTIVE'
                 END AS policy_type,
-                COALESCE(
-                    ARRAY(SELECT
-                        r.rolname FROM pg_catalog.pg_roles r WHERE r.oid = ANY(pol.polroles)),
-                    ARRAY['public']::text[]
-                ) AS roles,
+                CASE
+                    WHEN cardinality(pol.polroles) = 0 THEN ARRAY['public']::text[]
+                    ELSE ARRAY(SELECT
+                        r.rolname FROM pg_catalog.pg_roles r
+                        WHERE r.oid = ANY(pol.polroles))
+                END AS roles,
                 pg_catalog.pg_get_expr(pol.polqual, pol.polrelid) AS using_expression,
                 pg_catalog.pg_get_expr(pol.polwithcheck, pol.polrelid) AS with_check_expression
             FROM pg_catalog.pg_policy pol

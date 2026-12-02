@@ -140,7 +140,6 @@ async def test_rebuild_hooks_wraps_exceptions() -> None:
 
 
 async def test_tool_functions_delegate_to_the_service(monkeypatch: pytest.MonkeyPatch) -> None:
-    from mcp_huaweicloud_rds_supabase.server import mcp
     from mcp_huaweicloud_rds_supabase.tools import project as project_tools
 
     class StubService:
@@ -153,37 +152,7 @@ async def test_tool_functions_delegate_to_the_service(monkeypatch: pytest.Monkey
         async def rebuild_hooks(self) -> dict[str, Any]:
             return {"success": True, "message": "stub restart"}
 
-        async def generate_typescript_types(
-            self,
-            *,
-            included_schemas: list[str] | None = None,
-            output_filename: str = "database.types.ts",
-            output_path: str = "",
-        ) -> dict[str, Any]:
-            return {
-                "included_schemas": included_schemas,
-                "output_filename": output_filename,
-                "output_path": output_path,
-            }
-
     monkeypatch.setattr(project_tools, "ProjectService", StubService)
     assert await project_tools.get_project_url() == {"project_url": "http://stub"}
     assert await project_tools.verify_jwt_secret() == {"jwt_secret_status": "found"}
     assert await project_tools.rebuild_hooks() == {"success": True, "message": "stub restart"}
-    assert await project_tools.generate_typescript_types(output_path="/tmp/database.types.ts") == {
-        "included_schemas": ["public"],
-        "output_filename": "database.types.ts",
-        "output_path": "/tmp/database.types.ts",
-    }
-    assert await project_tools.generate_typescript_types(
-        ["auth", "storage"], "custom.ts", output_path="/tmp/database.types.ts"
-    ) == {
-        "included_schemas": ["auth", "storage"],
-        "output_filename": "custom.ts",
-        "output_path": "/tmp/database.types.ts",
-    }
-    tools = {tool.name: tool for tool in await mcp.list_tools()}
-    generate_schema = tools["generate_typescript_types"].input_schema
-    assert generate_schema["required"] == ["output_path"]
-    assert generate_schema["properties"]["included_schemas"].get("default") is None
-    assert generate_schema["properties"]["output_filename"]["default"] == "database.types.ts"

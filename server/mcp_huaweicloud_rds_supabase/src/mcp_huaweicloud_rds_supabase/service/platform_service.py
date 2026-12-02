@@ -6,8 +6,6 @@
 import logging
 from typing import Any, Literal
 
-from huaweicloud_mcp_core import McpToolError
-
 from ..client.rds_supabase_client import RdsSupabaseClient
 from ..settings import RdsSupabaseSettings
 from .support import is_sql_error_response, rows_or_raise
@@ -287,6 +285,21 @@ _UPDATE_BUCKET_SQL = """
             RETURNING id, name, public, file_size_limit, allowed_mime_types
         """
 
+_LIST_PUBLICATIONS_SQL = """
+            SELECT
+                oid,
+                pubname,
+                pubowner,
+                puballtables,
+                pubinsert,
+                pubupdate,
+                pubdelete,
+                pubtruncate,
+                pubviaroot
+            FROM pg_catalog.pg_publication
+            ORDER BY pubname
+        """
+
 
 def _first_row_truthy(result: Any, key: str = "exists") -> bool:
     """Mirror the upstream first-row flag check result[0]?.key."""
@@ -317,12 +330,9 @@ class PlatformService:
         self._settings = settings or self._client.settings
 
     async def list_realtime_publications(self) -> list[dict[str, Any]]:
-        """List pg_publication rows (RPC rework pending; direct connections removed)."""
-        raise McpToolError(
-            "MCP_UNSUPPORTED_OPERATION",
-            "Direct database connections are not supported on this deployment; "
-            "list_realtime_publications is pending an RPC-channel rework.",
-        )
+        """List pg_publication rows through the hardened SQL RPC channel."""
+        result = await self._client.execute_sql(query=_LIST_PUBLICATIONS_SQL, read_only=True)
+        return rows_or_raise(result)
 
     async def list_cron_jobs(self) -> list[dict[str, Any]]:
         """List cron.job rows, or an empty list when the cron schema is absent."""
