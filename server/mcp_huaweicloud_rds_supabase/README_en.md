@@ -20,8 +20,8 @@ Database / Huawei Cloud RDS Supabase fully-managed service / operations automati
 
 ## Features
 
-- **36 tools across six capability domains**: structure inspection (tables, columns, indexes, constraints, foreign keys, RLS policies, triggers, functions), SQL execution (single-transaction init.sql migrations), auth-user management (GoTrue admin API), storage configuration, platform health (advisors, connections, statistics snapshots), and deep inspection (function/trigger definitions, index and vector statistics, cron history, slow-query execution plans).
-- **Hardened SQL channel**: the `execute_sql` RPC runs with the service-role key under an in-database `read_only` statement whitelist; the function is probed at startup and alarms until it is deployed.
+- **35 tools across six capability domains**: structure inspection (tables, columns, indexes, constraints, foreign keys, RLS policies, triggers, functions), SQL execution (single-transaction init.sql migrations), auth-user management (GoTrue admin API), storage configuration, platform health (advisors, connections, statistics snapshots), and deep inspection (function/trigger definitions, index and vector statistics, cron history, slow-query execution plans).
+- **Hardened SQL channel**: the `execute_sql` RPC runs with the service-role key under an in-database `read_only` statement whitelist; the function ships ready-made with the RDS Supabase deployment.
 - **Safety guardrails**: READ / WRITE risk lanes, read-only mode, guardrail rules (block / confirm / warn), protected lists, JSONL audit logging, output masking, plus an optional tool whitelist (`{"enabledTools": [...]}`).
 - **Dual transport**: stdio and Streamable HTTP — works with any MCP client.
 
@@ -32,12 +32,11 @@ Database / Huawei Cloud RDS Supabase fully-managed service / operations automati
 |---|---|---|---|
 | `list_tables` | List accessible tables grouped by schema | READ | Grouped by schema |
 | `list_extensions` | List installed PostgreSQL extensions | READ | — |
-| `execute_sql` | Run arbitrary SQL via the hardened RPC (service-role key); deploys init.sql migration batches and their companion cleanup scripts (deletion scenarios, on user request) | WRITE | Requires the service-role key; runs through the in-database hardened function (read_only statement whitelist) — deploy the `execute_sql` RPC function once first |
+| `execute_sql` | Run arbitrary SQL via the hardened RPC (service-role key); deploys init.sql migration batches and their companion cleanup scripts (deletion scenarios, on user request) | WRITE | Requires the service-role key; runs through the in-database hardened function (read_only statement whitelist) |
 | `get_database_connections` | Active client backends from pg_stat_activity | READ | — |
 | `get_database_stats` | pg_stat_database + bgwriter stats snapshot | READ | On PostgreSQL >= 17 the checkpoint columns come from pg_stat_checkpointer under their historical names; `buffers_backend`/`buffers_backend_fsync` are reported only on <= 16; the payload includes `server_version_num` |
 | `get_project_url` | Return the configured Supabase project URL | READ | — |
 | `rebuild_hooks` | Restart the pg_net worker | WRITE | Requires the pg_net extension |
-| `verify_jwt_secret` | Check whether the JWT secret is configured | READ | — |
 | `list_auth_users` | List users via the auth admin API | READ | — |
 | `get_auth_user` | Fetch one auth user by ID (auth admin API) | READ | — |
 | `delete_auth_user` | Delete an auth user by ID (auth admin API) | WRITE | Requires the service-role key; irreversible — notify downstream first |
@@ -70,12 +69,10 @@ Database / Huawei Cloud RDS Supabase fully-managed service / operations automati
 ### execute_sql channel and the hardened function
 
 `execute_sql` calls the `public.execute_sql(query, read_only)` RPC with the
-service-role key — the only supported SQL channel. The database must have the
-hardened `execute_sql` RPC function deployed (service_role-only access,
-in-database `read_only` statement whitelist, first-keyword dispatch, grants
-restricted to service_role). Deploy it once through the cloud management
-console (for example the postgres-meta `/pg/query` channel); the server probes
-for it at startup and logs a warning until it is deployed.
+service-role key — the only supported SQL channel. The hardened function
+(service_role-only access, in-database `read_only` statement whitelist,
+first-keyword dispatch, grants restricted to service_role) ships ready-made
+with the RDS Supabase deployment — nothing to deploy or check on your side.
 
 
 ## Usage Guide
@@ -108,7 +105,6 @@ powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | ie
 | `HUAWEICLOUD_MCP_RDS_SUPABASE_URL` | Yes | Kong gateway address: `http(s)://<rds_supabase_eip>:<rds_supabase_port>` — parameters explained in the filled example under Examples |
 | `HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY` | Yes | Anonymous key |
 | `HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY` | No | Service-role key; enables the RPC SQL channel |
-| `HUAWEICLOUD_MCP_RDS_SUPABASE_AUTH_JWT_SECRET` | No | JWT secret (checked by `verify_jwt_secret`) |
 | `RDS_HUAWEICLOUD_MCP_RDS_SUPABASE_WORKSPACE_PATH` | No | Workspace root for file outputs (default: cwd) |
 | `RDS_HUAWEICLOUD_MCP_RDS_SUPABASE_TOOLS_CONFIG` | No | Path to `{"enabledTools": [...]}` JSON whitelist |
 | `HUAWEICLOUD_MCP_READ_ONLY` | No | `true` blocks every WRITE tool |

@@ -40,29 +40,6 @@ async def test_get_project_url_returns_client_url() -> None:
     assert await service.get_project_url() == {"project_url": "http://supabase.local"}
 
 
-async def test_verify_jwt_secret_reports_not_configured() -> None:
-    service = _service()
-    assert await service.verify_jwt_secret() == {"jwt_secret_status": "not_configured"}
-
-
-async def test_verify_jwt_secret_reports_found_without_echoing_it() -> None:
-    class JwtFakeClient(FakeRdsSupabaseClient):
-        def __init__(self, secret: str | None) -> None:
-            super().__init__()
-            self._jwt_secret = secret
-
-        def get_jwt_secret(self) -> str | None:
-            return self._jwt_secret
-
-    service = ProjectService(
-        client=JwtFakeClient("super-secret-value"),
-        settings=make_settings(),
-    )
-    result = await service.verify_jwt_secret()
-    assert result == {"jwt_secret_status": "found"}
-    assert "super-secret-value" not in str(result)
-
-
 async def test_rebuild_hooks_reports_success() -> None:
     service = _service({"execute_sql": [{"worker_restart": True}]})
     result = await service.rebuild_hooks()
@@ -146,13 +123,9 @@ async def test_tool_functions_delegate_to_the_service(monkeypatch: pytest.Monkey
         async def get_project_url(self) -> dict[str, Any]:
             return {"project_url": "http://stub"}
 
-        async def verify_jwt_secret(self) -> dict[str, Any]:
-            return {"jwt_secret_status": "found"}
-
         async def rebuild_hooks(self) -> dict[str, Any]:
             return {"success": True, "message": "stub restart"}
 
     monkeypatch.setattr(project_tools, "ProjectService", StubService)
     assert await project_tools.get_project_url() == {"project_url": "http://stub"}
-    assert await project_tools.verify_jwt_secret() == {"jwt_secret_status": "found"}
     assert await project_tools.rebuild_hooks() == {"success": True, "message": "stub restart"}

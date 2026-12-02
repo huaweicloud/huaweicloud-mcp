@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Huawei Technologies Co., Ltd.
 # SPDX-License-Identifier: MIT
 
-"""Project URL, JWT secret and pg_net hook services."""
+"""Project URL and pg_net hook services."""
 
 import sys
 from typing import Any
@@ -30,11 +30,6 @@ class ProjectService:
     async def get_project_url(self) -> dict[str, Any]:
         """Return the configured Supabase project URL."""
         return {"project_url": self._client.get_supabase_url()}
-
-    async def verify_jwt_secret(self) -> dict[str, Any]:
-        """Report whether the JWT secret is configured, without echoing it."""
-        status = "found" if self._client.get_jwt_secret() else "not_configured"
-        return {"jwt_secret_status": status}
 
     async def rebuild_hooks(self) -> dict[str, Any]:
         """Attempt to restart the pg_net worker, reporting failures inline."""

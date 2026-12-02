@@ -8,16 +8,13 @@ import sys
 
 from huaweicloud_mcp_core import McpToolError, run_standard
 
-from .client.rds_supabase_client import RdsSupabaseClient
 from .server import mcp
 from .settings import RdsSupabaseSettings
 from .tools_config import apply_tools_config
 
 
 async def _startup(settings: RdsSupabaseSettings) -> None:
-    """Probe the gateway RPC and apply the tools whitelist."""
-    client = RdsSupabaseClient.shared()
-    await client.check_and_create_rpc_function()
+    """Apply the tools whitelist (the execute_sql RPC ships with the deployment)."""
     await apply_tools_config(settings.tools_config_path, mcp)
 
 

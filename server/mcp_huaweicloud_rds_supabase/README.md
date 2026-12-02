@@ -19,8 +19,8 @@
 
 ## 功能
 
-- **36 个工具、六大能力域**：结构查询（表、列、索引、约束、外键、RLS 策略、触发器、函数）、SQL 执行（init.sql 迁移单事务部署）、认证用户管理（GoTrue 管理 API）、存储配置、平台体检（advisors、连接与统计快照）、深度巡检（函数与触发器定义、索引与向量统计、定时任务历史、慢查询执行计划）。
-- **加固 SQL 通道**：`execute_sql` 加固 RPC 经 service-role 密钥调用，受库内 `read_only` 语句白名单约束；启动期自动探测该函数，未部署时持续告警。
+- **35 个工具、六大能力域**：结构查询（表、列、索引、约束、外键、RLS 策略、触发器、函数）、SQL 执行（init.sql 迁移单事务部署）、认证用户管理（GoTrue 管理 API）、存储配置、平台体检（advisors、连接与统计快照）、深度巡检（函数与触发器定义、索引与向量统计、定时任务历史、慢查询执行计划）。
+- **加固 SQL 通道**：`execute_sql` 加固 RPC 经 service-role 密钥调用，受库内 `read_only` 语句白名单约束；该函数随 RDS Supabase 部署天然就绪。
 - **安全护栏**：READ / WRITE 风险分级、只读模式、guardrail 规则（block / confirm / warn）、保护名单、JSONL 审计日志、输出脱敏；支持启用工具白名单（`{"enabledTools": [...]}`）。
 - **双传输接入**：stdio 与 Streamable HTTP，任一 MCP 客户端可接入。
 
@@ -31,12 +31,11 @@
 |---|---|---|---|
 | `list_tables` | 按 schema 列出可访问的表 | READ | 按 schema 分组返回 |
 | `list_extensions` | 列出已安装的 PostgreSQL 扩展 | READ | — |
-| `execute_sql` | 经加固 RPC 执行任意 SQL（service-role 密钥）；部署 init.sql 迁移批与配套清理脚本（删除场景、按用户指定执行） | WRITE | 需 service-role 密钥；经库内加固函数执行（read_only 语句白名单），需先部署一次 `execute_sql` 加固 RPC 方法 |
+| `execute_sql` | 经加固 RPC 执行任意 SQL（service-role 密钥）；部署 init.sql 迁移批与配套清理脚本（删除场景、按用户指定执行） | WRITE | 需 service-role 密钥；经库内加固函数执行（read_only 语句白名单） |
 | `get_database_connections` | pg_stat_activity 活跃客户端后端 | READ | — |
 | `get_database_stats` | pg_stat_database + bgwriter 统计快照 | READ | PG ≥17 的 checkpoint 列由 pg_stat_checkpointer 提供（沿用历史字段名）；`buffers_backend`/`buffers_backend_fsync` 仅 ≤PG16 返回；返回体含 `server_version_num` |
 | `get_project_url` | 返回配置的 Supabase 项目 URL | READ | — |
 | `rebuild_hooks` | 重启 pg_net worker | WRITE | 需安装 pg_net 扩展 |
-| `verify_jwt_secret` | 检查 JWT secret 是否配置 | READ | — |
 | `list_auth_users` | 经 auth admin API 列出用户 | READ | — |
 | `get_auth_user` | 按 ID 查单个 auth 用户（auth admin API） | READ | — |
 | `delete_auth_user` | 按 ID 删除 auth 用户（auth admin API） | WRITE | 需 service-role 密钥；删除不可逆，提前告知下游 |
@@ -69,10 +68,9 @@
 ### execute_sql 通道与加固函数
 
 `execute_sql` 以 service-role 密钥调用
-`public.execute_sql(query, read_only)` RPC——唯一支持的 SQL 通道。数据库侧需预先部署
-`execute_sql` 加固 RPC 方法（仅 service_role 可调用、库内 `read_only` 语句白名单、首关键词
-分发、授权收敛）。经云管理通道（如 postgres-meta `/pg/query`）部署一次即可；服务器启动期
-探测该函数，缺失时告警直至部署完成。
+`public.execute_sql(query, read_only)` RPC——唯一支持的 SQL 通道。该加固 RPC 方法
+（仅 service_role 可调用、库内 `read_only` 语句白名单、首关键词分发、授权收敛）
+随 RDS Supabase 部署天然就绪，无需用户侧部署或检查。
 
 
 ## 使用指引
@@ -106,7 +104,6 @@ powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | ie
 | `HUAWEICLOUD_MCP_RDS_SUPABASE_URL` | 是 | Kong 网关地址：`http(s)://<rds_supabase_eip>:<rds_supabase_port>`——参数说明见「示例」节已填充案例 |
 | `HUAWEICLOUD_MCP_RDS_SUPABASE_ANON_KEY` | 是 | 匿名密钥 |
 | `HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY` | 否 | service-role 密钥；启用 RPC SQL 通道 |
-| `HUAWEICLOUD_MCP_RDS_SUPABASE_AUTH_JWT_SECRET` | 否 | JWT secret（`verify_jwt_secret` 检查） |
 | `RDS_HUAWEICLOUD_MCP_RDS_SUPABASE_WORKSPACE_PATH` | 否 | 文件输出的工作区根（默认 cwd） |
 | `RDS_HUAWEICLOUD_MCP_RDS_SUPABASE_TOOLS_CONFIG` | 否 | `{"enabledTools": [...]}` JSON 白名单路径 |
 | `HUAWEICLOUD_MCP_READ_ONLY` | 否 | `true` 拦截全部 WRITE 工具 |

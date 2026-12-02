@@ -76,9 +76,6 @@ class FakeRdsSupabaseClient:
     def get_service_role_key(self) -> str | None:
         return "service-test-key" if self.service_role_available else None
 
-    def get_jwt_secret(self) -> str | None:
-        return None
-
 
 @pytest.fixture
 def fake_client() -> FakeRdsSupabaseClient:

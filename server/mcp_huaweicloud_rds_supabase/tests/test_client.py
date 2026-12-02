@@ -36,21 +36,7 @@ async def test_rpc_success_returns_rows() -> None:
         return httpx.Response(200, json=[{"?column?": 1}])
 
     client = RdsSupabaseClient(_settings(), http_client=_http(handler))
-    client.rpc_function_exists = True
     assert await client.execute_sql_via_rpc("SELECT 1") == [{"?column?": 1}]
-
-
-async def test_rpc_without_flag_returns_client_error() -> None:
-    client = RdsSupabaseClient(
-        _settings(), http_client=_http(lambda r: httpx.Response(200, json=[]))
-    )
-    result = await client.execute_sql_via_rpc("SELECT 1")
-    assert result == {
-        "error": {
-            "message": "execute_sql RPC function not found or client not properly initialized.",
-            "code": "MCP_CLIENT_ERROR",
-        }
-    }
 
 
 async def test_rpc_postgrest_error_is_passed_through() -> None:
@@ -66,7 +52,6 @@ async def test_rpc_postgrest_error_is_passed_through() -> None:
         )
 
     client = RdsSupabaseClient(_settings(), http_client=_http(handler))
-    client.rpc_function_exists = True
     assert await client.execute_sql_via_rpc("SELECT * FROM missing") == {
         "error": {
             "message": "relation does not exist",
@@ -81,7 +66,6 @@ async def test_rpc_non_array_response_returns_format_error() -> None:
     client = RdsSupabaseClient(
         _settings(), http_client=_http(lambda r: httpx.Response(200, json={"a": 1}))
     )
-    client.rpc_function_exists = True
     assert await client.execute_sql_via_rpc("SELECT 1") == {
         "error": {
             "message": "Unexpected response format from execute_sql RPC. Expected JSON array.",
@@ -95,7 +79,6 @@ async def test_rpc_transport_failure_returns_exception_error() -> None:
         raise httpx.ConnectError("boom")
 
     client = RdsSupabaseClient(_settings(), http_client=_http(handler))
-    client.rpc_function_exists = True
     result = await client.execute_sql_via_rpc("SELECT 1")
     assert result["error"]["code"] == "MCP_RPC_EXCEPTION"  # type: ignore[index]
     assert (  # type: ignore[index]
@@ -107,7 +90,6 @@ async def test_service_role_rpc_requires_key_then_succeeds() -> None:
     client = RdsSupabaseClient(
         _settings(), http_client=_http(lambda r: httpx.Response(200, json=[]))
     )
-    client.rpc_function_exists = True
     assert await client.execute_sql_via_service_role_rpc("SELECT 1") == {
         "error": {
             "message": "Service role key not configured. Cannot execute privileged SQL via RPC.",
@@ -122,7 +104,6 @@ async def test_service_role_rpc_requires_key_then_succeeds() -> None:
     client = RdsSupabaseClient(
         _settings(service_role_key="service-test-key"), http_client=_http(handler)
     )
-    client.rpc_function_exists = True
     result = await client.execute_sql_via_service_role_rpc("SELECT 1", read_only=True)
     assert result == [{"ok": True}]
 
@@ -134,7 +115,6 @@ async def test_service_role_rpc_exception_has_service_label() -> None:
     client = RdsSupabaseClient(
         _settings(service_role_key="service-test-key"), http_client=_http(handler)
     )
-    client.rpc_function_exists = True
     result = await client.execute_sql_via_service_role_rpc("SELECT 1")
     assert result["error"]["code"] == "MCP_RPC_EXCEPTION"  # type: ignore[index]
     assert (  # type: ignore[index]
@@ -142,55 +122,11 @@ async def test_service_role_rpc_exception_has_service_label() -> None:
     )
 
 
-async def test_probe_marks_function_available_on_success() -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
-        assert json.loads(request.read()) == {"query": "SELECT 1"}
-        return httpx.Response(200, json=[{"?column?": 1}])
-
-    client = RdsSupabaseClient(
-        _settings(service_role_key="service-test-key"), http_client=_http(handler)
-    )
-    await client.check_and_create_rpc_function()
-    assert client.rpc_function_exists is True
-
-
-async def test_probe_missing_function_without_service_key_stays_unavailable() -> None:
-    client = RdsSupabaseClient(
-        _settings(),
-        http_client=_http(
-            lambda r: httpx.Response(404, json={"code": "PGRST202", "message": "not found"})
-        ),
-    )
-    await client.check_and_create_rpc_function()
-    assert client.rpc_function_exists is False
-
-
-async def test_probe_unexpected_error_code_raises() -> None:
-    client = RdsSupabaseClient(
-        _settings(service_role_key="service-test-key"),
-        http_client=_http(
-            lambda r: httpx.Response(400, json={"code": "42501", "message": "denied"})
-        ),
-    )
-    with pytest.raises(RuntimeError, match=r"^Error checking for execute_sql function: denied$"):
-        await client.check_and_create_rpc_function()
-
-
-async def test_probe_transport_failure_raises() -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
-        raise httpx.ConnectError("boom")
-
-    client = RdsSupabaseClient(_settings(), http_client=_http(handler))
-    with pytest.raises(RuntimeError, match=r"^Exception during RPC function check/creation: boom$"):
-        await client.check_and_create_rpc_function()
-
-
 def test_getters_reflect_settings() -> None:
-    client = RdsSupabaseClient(_settings(service_role_key="service-test-key", jwt_secret="s"))
+    client = RdsSupabaseClient(_settings(service_role_key="service-test-key"))
     assert client.get_supabase_url() == "http://supabase.local"
     assert client.get_anon_key() == "anon-test-key"
     assert client.get_service_role_key() == "service-test-key"
-    assert client.get_jwt_secret() == "s"
     assert client.is_service_role_available() is True
 
     bare = RdsSupabaseClient(_settings())
@@ -205,7 +141,6 @@ async def test_execute_sql_channel_delegates_to_the_service_role_rpc() -> None:
     client = RdsSupabaseClient(
         _settings(service_role_key="service-test-key"), http_client=_http(handler)
     )
-    client.rpc_function_exists = True
     assert await client.execute_sql("SELECT 1", read_only=True) == [{"src": "rpc"}]
 
 

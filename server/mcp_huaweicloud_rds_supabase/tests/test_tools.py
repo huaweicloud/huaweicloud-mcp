@@ -13,7 +13,7 @@ from huaweicloud_mcp_core.security import get_tool_risk
 from mcp_huaweicloud_rds_supabase.server import mcp
 from tests.conftest import make_settings
 
-# All 36 registered tools, in upstream registration order. Deliberately removed for
+# All 35 registered tools, in upstream registration order. Deliberately removed for
 # this cloud deployment (see CHANGELOG 0.2.0): apply_migration,
 # list_migrations and the three edge-function tools. WRITE is used instead
 # of DANGEROUS because the tools have no confirm parameter: the surface
@@ -26,7 +26,6 @@ EXPECTED: dict[str, ToolRisk] = {
     "get_database_stats": ToolRisk.READ,
     "get_project_url": ToolRisk.READ,
     "rebuild_hooks": ToolRisk.WRITE,
-    "verify_jwt_secret": ToolRisk.READ,
     "list_auth_users": ToolRisk.READ,
     "get_auth_user": ToolRisk.READ,
     "delete_auth_user": ToolRisk.WRITE,
@@ -66,7 +65,7 @@ def test_every_tool_declares_its_risk() -> None:
 
 
 def test_risk_distribution_matches_the_upstream_privilege_model() -> None:
-    assert len(EXPECTED) == 36
+    assert len(EXPECTED) == 35
     assert len(_EXPECTED_WRITE) == 6
     assert {
         "execute_sql",

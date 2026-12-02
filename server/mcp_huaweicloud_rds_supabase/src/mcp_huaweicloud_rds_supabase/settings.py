@@ -20,7 +20,6 @@ class RdsSupabaseSettings:
     url: str = ""
     anon_key: str = field(default="", repr=False)
     service_role_key: str | None = field(default=None, repr=False)
-    jwt_secret: str | None = field(default=None, repr=False)
     workspace_path: str = ""
     tools_config_path: str | None = None
 
@@ -46,8 +45,6 @@ class RdsSupabaseSettings:
             service_role_key=os.environ.get(
                 "HUAWEICLOUD_MCP_RDS_SUPABASE_SERVICE_ROLE_KEY", ""
             ).strip()
-            or None,
-            jwt_secret=os.environ.get("HUAWEICLOUD_MCP_RDS_SUPABASE_AUTH_JWT_SECRET", "").strip()
             or None,
             workspace_path=os.environ.get(
                 "RDS_HUAWEICLOUD_MCP_RDS_SUPABASE_WORKSPACE_PATH", ""

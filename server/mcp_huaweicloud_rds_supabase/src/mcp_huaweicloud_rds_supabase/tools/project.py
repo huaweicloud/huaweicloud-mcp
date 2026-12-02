@@ -44,21 +44,3 @@ async def rebuild_hooks() -> dict[str, Any]:
         attempt.
     """
     return await ProjectService().rebuild_hooks()
-
-
-@mcp.tool()
-@guard(risk=ToolRisk.READ)
-async def verify_jwt_secret() -> dict[str, Any]:
-    """Checks if the Supabase JWT secret is configured for this server.
-
-    Scenario: confirm JWT secret availability before debugging auth token
-    verification failures.
-
-    Args:
-        (none)
-
-    Returns:
-        The JWT secret configuration status (found or not_configured), never
-        the secret itself.
-    """
-    return await ProjectService().verify_jwt_secret()
