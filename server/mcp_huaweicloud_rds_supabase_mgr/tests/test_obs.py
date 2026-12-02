@@ -124,7 +124,7 @@ class ObsServiceTests(unittest.IsolatedAsyncioTestCase):
                 "block_public_access": "开启（默认开启，固定不可修改）",
                 "region": "cn-east-3（与环境当前项目保持一致，自动推导）",
                 "enterprise_project": "default（默认企业项目）",
-                "storage_component_hint": {"bucket": "supabase-x", "ak_sk": "经本地请求文件提供"},
+                "storage_component_hint": {"enabled": True, "type": "obs", "bucket_name": "supabase-x", "ak": "经本地请求文件提供", "sk": "经本地请求文件提供"},
             },
         )
         self.assertEqual(
@@ -147,8 +147,10 @@ class ObsServiceTests(unittest.IsolatedAsyncioTestCase):
             [b["public_status"] for b in result["data"]], ["Private", "未知", "Public"]
         )
         self.assertIsNone(result["data"][0]["risk_note"])
-        self.assertIsNone(result["data"][1]["risk_note"])
+        self.assertIn("区域不匹配", result["data"][1]["risk_note"])
         self.assertIsNotNone(result["data"][2]["risk_note"])
+        self.assertTrue(result["data"][0]["region_usable"])
+        self.assertFalse(result["data"][1]["region_usable"])
         self.assertTrue(result["read_test"]["passed"])
         self.assertEqual(result["note"], PROBE_NOTE)
         self.assertEqual(
@@ -262,11 +264,17 @@ class ObsServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["bucket"]["block_public_access"], "开启（默认开启，固定不可修改）")
         self.assertEqual(
             result["storage_component_hint"],
-            {"bucket": "supabase-my-app", "ak_sk": "经本地请求文件提供"},
+            {
+                "enabled": True,
+                "type": "obs",
+                "bucket_name": "supabase-my-app",
+                "ak": "经本地请求文件提供",
+                "sk": "经本地请求文件提供",
+            },
         )
         self.assertEqual(
             result["note"],
-            "桶已创建（并已设置阻止公共访问）；把 bucket 与持久 AK/SK 经本地请求文件写入 storage_component，"
+            "桶已创建（并已设置阻止公共访问）；把 bucket_name 与持久 AK/SK 经本地请求文件写入 storage_component，"
             "随 create_supabase_application 提交完成对接",
         )
         self.assertEqual([c[0] for c in self.koocli.calls], ["mb", "put-public-access-block"])
@@ -306,7 +314,7 @@ class ObsServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertLessEqual(len(name), 63)
         self.assertEqual([c[0] for c in self.koocli.calls], ["mb", "mb", "put-public-access-block"])
         self.assertEqual(self.koocli.calls[1][1], [f"obs://{name}"])
-        self.assertEqual(result["storage_component_hint"]["bucket"], name)
+        self.assertEqual(result["storage_component_hint"]["bucket_name"], name)
 
     async def test_create_bucket_retries_on_chinese_and_conflict_markers(self):
         preview = await self.service.create_bucket("Retry 测试")

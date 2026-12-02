@@ -82,13 +82,24 @@ class JobTests(unittest.IsolatedAsyncioTestCase):
     async def test_limits_fail_before_network(self):
         for args in (
             {"max_attempts": True},
-            {"max_attempts": 11},
+            {"max_attempts": 601},
             {"interval_seconds": 0},
-            {"interval_seconds": 6},
+            {"interval_seconds": 301},
+            {"max_attempts": 600, "interval_seconds": 300},
         ):
             with self.assertRaises(McpToolError):
                 await self.service.wait_job("job-1", **args)
         self.client.request.assert_not_awaited()
+
+    async def test_creation_scale_bounds_are_accepted(self):
+        # Creation jobs run 20-25 minutes: 10s x 210 attempts (~35 minutes)
+        # is the creation-scale recipe and must pass validation.
+        self.client.request.return_value = (200, {"job": {"id": "job-1", "status": "Running"}})
+        result = await self.service.wait_job(
+            "job-1", max_attempts=210, interval_seconds=10, sleep=AsyncMock()
+        )
+        self.assertEqual(result["attempts"], 210)
+        self.assertTrue(result["observation_exhausted"])
 
     async def test_inventory_is_scoped_to_supabase(self):
         self.client.request.return_value = (200, {"data": [], "total_count": 0})

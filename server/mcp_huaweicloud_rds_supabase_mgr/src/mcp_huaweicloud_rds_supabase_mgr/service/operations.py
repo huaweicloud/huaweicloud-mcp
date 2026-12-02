@@ -1023,19 +1023,24 @@ class Operations:
         return job_result(data, job_id)
 
     async def wait_job(self, job_id, max_attempts=3, interval_seconds=2, sleep=asyncio.sleep):
+        # Creation jobs run 20-25 minutes: interval 10s with 210 attempts (~35
+        # minutes) is the creation-scale recipe; the total wait is capped at
+        # 3600s so a stray call cannot pin the session for hours.
         if (
             not isinstance(max_attempts, int)
             or isinstance(max_attempts, bool)
-            or not 1 <= max_attempts <= 10
+            or not 1 <= max_attempts <= 600
             or not isinstance(interval_seconds, int)
             or isinstance(interval_seconds, bool)
-            or not 1 <= interval_seconds <= 5
+            or not 1 <= interval_seconds <= 300
+            or max_attempts * interval_seconds > 3600
         ):
             raise McpToolError(
-                "MCP_INVALID_ARGS", "Use 1-10 observations and a 1-5 second interval"
+                "MCP_INVALID_ARGS",
+                "Use 1-600 observations, a 1-300 second interval, and a total wait of at most 3600 seconds",
             )
         job_id = segment(job_id)
-        deadline = time.monotonic() + 50
+        deadline = time.monotonic() + max_attempts * interval_seconds + 60
         result = job_result({}, job_id)
         attempts = 0
         exhausted = False

@@ -19,7 +19,19 @@ def load_request(alias):
             raise ValueError()
         configured = os.environ.get("HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_REQUESTS_FILE", "")
         path = Path(configured)
-        if not configured or not path.is_absolute() or path.is_symlink():
+        if not configured or not path.is_absolute():
+            # Root cause split: a missing configuration is an operator setup gap,
+            # not a file-safety problem — the message names the variable to set.
+            raise McpToolError(
+                "MCP_INVALID_ARGS",
+                "Local request file is not configured",
+                hint=(
+                    "Set HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_REQUESTS_FILE to an absolute "
+                    "path (e.g. ~/.rds-supabase-mgr-requests.json) and restart the MCP "
+                    "server; secrets stay in that file and never enter the chat."
+                ),
+            )
+        if path.is_symlink():
             raise ValueError()
         flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
         with os.fdopen(os.open(path, flags, 0o600), "r", encoding="utf-8") as handle:
@@ -51,11 +63,17 @@ def load_request(alias):
             f"Request alias not found: {alias}",
             hint="Add the alias to the operator-managed registry (HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_REQUESTS_FILE); never paste secrets into chat.",
         ) from None
+    except McpToolError:
+        raise
     except Exception:
         raise McpToolError(
             "MCP_INVALID_ARGS",
             "Local request registry unavailable or unsafe",
-            hint="Check: HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_REQUESTS_FILE must be an absolute path to a regular file owned by the current user with owner-only permissions; no symlink, duplicate JSON keys or oversized content (max 64 KiB). Never paste secrets into chat.",
+            hint=(
+                "The configured file must be a regular file owned by the current user "
+                "with owner-only permissions (0600); no symlink, duplicate JSON keys or "
+                "oversized content (max 64 KiB). Never paste secrets into chat."
+            ),
         ) from None
 
 
@@ -67,7 +85,8 @@ def fields(value, allowed, required=(), path=""):
         raise ValueError(f"expected a JSON object{f' at {path}' if path else ''}")
     if set(value) - set(allowed):
         raise ValueError(
-            f"unexpected field(s): {sorted(prefix + key for key in set(value) - set(allowed))}"
+            f"unexpected field(s): {sorted(prefix + key for key in set(value) - set(allowed))}; "
+            f"allowed field(s): {sorted(allowed)}"
         )
     if set(required) - set(value):
         raise ValueError(

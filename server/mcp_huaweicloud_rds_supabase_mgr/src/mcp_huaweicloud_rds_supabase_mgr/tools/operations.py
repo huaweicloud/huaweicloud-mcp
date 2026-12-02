@@ -186,8 +186,11 @@ async def wait_operation_job_complete(
 
     Args:
         job_id: job identifier to wait for.
-        max_attempts: maximum polling attempts.
-        interval_seconds: seconds between attempts.
+        max_attempts: maximum polling attempts (1-600).
+        interval_seconds: seconds between attempts (1-300); the total wait
+            (attempts × interval) is capped at 3600 seconds. Creation jobs
+            run 20-25 minutes — use interval_seconds=10 with
+            max_attempts=210 (~35 minutes) for creation-scale tracking.
 
     Returns:
         Final or latest job status.

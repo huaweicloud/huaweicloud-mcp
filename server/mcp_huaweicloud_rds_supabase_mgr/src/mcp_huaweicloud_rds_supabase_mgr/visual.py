@@ -1257,8 +1257,16 @@ def _bucket_spec_rows(spec, hint=None):
         )
     ]
     if isinstance(hint, dict) and hint:
-        rows.append(["ak_sk", _scalar(hint.get("ak_sk"))])
-        rows.append(["挂载", _scalar(hint.get("bucket"))])
+        # The hint mirrors the request schema: bucket_name/ak/sk (type fixed obs).
+        # ak/sk are localized markers, never values; keep the legacy single
+        # ak_sk marker rendering when an older shape is passed.
+        if "ak_sk" in hint:
+            rows.append(["ak_sk", _scalar(hint.get("ak_sk"))])
+        else:
+            rows.append(["ak", _scalar(hint.get("ak"))])
+            rows.append(["sk", _scalar(hint.get("sk"))])
+        mounted = hint.get("bucket_name", hint.get("bucket"))
+        rows.append(["挂载", _scalar(mounted)])
     return rows
 
 

@@ -131,6 +131,13 @@ class FakeNetwork:
         self.groups.append({"name": name, "description": description})
         return {"id": APP_GROUP if name == "supabase-app-sg" else DB_GROUP}
 
+    async def ensure_dedicated_group(self, name, description):
+        # Orchestrated flows go through reuse; the fake always creates fresh.
+        return await self.create_group_now(name, description)
+
+    async def rule_exists(self, group_id, source_cidr, port, direction="ingress", protocol="tcp"):
+        return False
+
     async def add_rule_now(self, group_id, source_cidr, port, direction="ingress", protocol="tcp"):
         self.rules.append(
             {
@@ -668,6 +675,7 @@ class NetworkNowTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.koocli.calls, [])
 
     async def test_add_rule_now_posts_native_rule_body(self):
+        self.koocli.push({"security_group": {"id": APP_GROUP, "security_group_rules": []}})
         self.koocli.push({"security_group_rule": {"id": "r-1", "security_group_id": APP_GROUP}})
         rule = await self.network.add_rule_now(APP_GROUP, "10.0.2.0/24", 8443)
         self.assertEqual(rule["id"], "r-1")
@@ -690,17 +698,71 @@ class NetworkNowTests(unittest.IsolatedAsyncioTestCase):
                 },
             ),
         )
+        self.koocli.push({"security_group": {"id": APP_GROUP, "security_group_rules": []}})
         self.koocli.push({})
         self.assertEqual(
             await self.network.add_rule_now(APP_GROUP, SUBNET_CIDR, 5432, "egress"), {}
         )
         self.assertEqual(self.koocli.last()[2]["security_group_rule"]["direction"], "egress")
         self.assertEqual(self.koocli.last()[2]["security_group_rule"]["multiport"], "5432")
+        self.koocli.push({"security_group": {"id": APP_GROUP, "security_group_rules": []}})
         self.koocli.push({"security_group_rule": {"id": "r-6"}})
         self.assertEqual(
             (await self.network.add_rule_now(APP_GROUP, "2001:db8::/64", 5433))["id"], "r-6"
         )
         self.assertEqual(self.koocli.last()[2]["security_group_rule"]["ethertype"], "IPv6")
+
+    async def test_ensure_dedicated_group_reuses_matching_tagged_group(self):
+        tags = [{"key": "AUTO_CREATE", "value": "true"}, {"key": "USE_FOR", "value": "Supabase"}]
+        self.koocli.push(
+            {
+                "security_groups": [{"id": APP_GROUP, "name": "supabase-app-sg", "tags": tags}],
+                "page_info": {},
+            }
+        )
+        group = await self.network.ensure_dedicated_group(
+            "supabase-app-sg", "Supabase应用（自动创建）"
+        )
+        self.assertEqual(group["id"], APP_GROUP)
+        self.assertEqual(self.koocli.last()[1], "ListSecurityGroups/v3")
+
+    async def test_ensure_dedicated_group_creates_when_no_match(self):
+        self.koocli.push({"security_groups": [], "page_info": {}})
+        self.koocli.push({"security_group": {"id": APP_GROUP, "name": "supabase-app-sg"}})
+        group = await self.network.ensure_dedicated_group(
+            "supabase-app-sg", "Supabase应用（自动创建）"
+        )
+        self.assertEqual(group["id"], APP_GROUP)
+        self.assertEqual(self.koocli.last()[1], "CreateSecurityGroup/v3")
+
+    async def test_ensure_dedicated_group_ignores_same_name_without_tags(self):
+        self.koocli.push(
+            {
+                "security_groups": [{"id": DB_GROUP, "name": "supabase-app-sg"}],
+                "page_info": {},
+            }
+        )
+        self.koocli.push({"security_group": {"id": APP_GROUP, "name": "supabase-app-sg"}})
+        group = await self.network.ensure_dedicated_group(
+            "supabase-app-sg", "Supabase应用（自动创建）"
+        )
+        self.assertEqual(group["id"], APP_GROUP)
+        self.assertEqual(self.koocli.last()[1], "CreateSecurityGroup/v3")
+
+    async def test_add_rule_now_skips_existing_rule(self):
+        existing = {
+            "direction": "ingress",
+            "ethertype": "IPv4",
+            "protocol": "tcp",
+            "multiport": "8443",
+            "remote_ip_prefix": "10.0.113.0/24",
+        }
+        self.koocli.push(
+            {"security_group": {"id": APP_GROUP, "security_group_rules": [existing]}}
+        )
+        result = await self.network.add_rule_now(APP_GROUP, "10.0.113.0/24", 8443)
+        self.assertFalse(result["created"])
+        self.assertEqual(self.koocli.last()[1], "ShowSecurityGroup/v3")
 
     async def test_add_rule_now_rejects_world_and_bad_arguments(self):
         for source in ("0.0.0.0/0", "::/0", "10.0.2.0/33", "invalid"):

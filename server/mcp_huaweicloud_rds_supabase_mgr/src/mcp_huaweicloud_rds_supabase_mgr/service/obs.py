@@ -79,7 +79,13 @@ class ObsService:
             "block_public_access": "开启（默认开启，固定不可修改）",
             "region": self.koocli.region + "（与环境当前项目保持一致，自动推导）",
             "enterprise_project": "default（默认企业项目）",
-            "storage_component_hint": {"bucket": bucket_name, "ak_sk": "经本地请求文件提供"},
+            "storage_component_hint": {
+                "enabled": True,
+                "type": "obs",
+                "bucket_name": bucket_name,
+                "ak": "经本地请求文件提供",
+                "sk": "经本地请求文件提供",
+            },
         }
 
     async def list_buckets(self):
@@ -124,9 +130,8 @@ class ObsService:
                     "name": bucket["name"],
                     "location": bucket["location"],
                     "public_status": status,
-                    "risk_note": "Public 桶有匿名公开风险，尽量不用"
-                    if status == "Public"
-                    else None,
+                    "region_usable": self._region_usable(bucket["location"]),
+                    "risk_note": self._reuse_risk_note(status, bucket["location"]),
                 }
             )
         # Private buckets first (security): reuse candidates surface private storage
@@ -141,6 +146,22 @@ class ObsService:
             },
             "note": PROBE_NOTE,
         }
+
+    def _region_usable(self, location):
+        """A reuse candidate can only back an application in the environment's region."""
+        return bool(location) and location == self.koocli.region
+
+    def _reuse_risk_note(self, status, location):
+        """Compose the reuse warning: anonymous exposure first, then region mismatch."""
+        notes = []
+        if status == "Public":
+            notes.append("Public 桶有匿名公开风险，尽量不用")
+        if not self._region_usable(location):
+            notes.append(
+                f"区域不匹配（桶在 {location or '未知'}，环境在 {self.koocli.region}），"
+                "无法挂载当前区域应用"
+            )
+        return "；".join(notes) if notes else None
 
     async def _public_status(self, name, location=None):
         """Probe one bucket's public-status text and classify it Private/Public/未知."""
@@ -176,7 +197,7 @@ class ObsService:
                 "spec": self.new_bucket_spec(name, "multi_az"),
             },
             "storage_component_note": (
-                "storage_component={enabled:true, bucket:<桶名>, AK/SK 经本地请求文件} "
+                "storage_component={enabled:true, type:'obs', bucket_name:<桶名>, AK/SK 经本地请求文件} "
                 "随 create_supabase_with_new_instance / create_supabase_link_exist_instance 一次提交（启用存储时创建工具自动确保桶存在并回填最终桶名）。"
                 "强烈建议业务确认需要文件存储就在创建时当场启用，避免遗漏与流程拉长；"
                 "创建时未启用的，事后可经 update_supabase_storage 补开对接（首次须全量凭据：桶名+AK+SK），凭据轮换同经该工具"
@@ -305,8 +326,14 @@ class ObsService:
             result = {
                 "status": "ok",
                 "bucket": spec,
-                "storage_component_hint": {"bucket": name, "ak_sk": "经本地请求文件提供"},
-                "note": lead + "；把 bucket 与持久 AK/SK 经本地请求文件写入 storage_component，"
+                "storage_component_hint": {
+                    "enabled": True,
+                    "type": "obs",
+                    "bucket_name": name,
+                    "ak": "经本地请求文件提供",
+                    "sk": "经本地请求文件提供",
+                },
+                "note": lead + "；把 bucket_name 与持久 AK/SK 经本地请求文件写入 storage_component，"
                 "随 create_supabase_application 提交完成对接",
             }
             if self.ledger is not None:

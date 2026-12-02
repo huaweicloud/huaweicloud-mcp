@@ -19,6 +19,30 @@ from mcp_huaweicloud_rds_supabase_mgr.service.plans import PlanStore, fingerprin
 ROOT = "/v3/{project}/vpc/"
 DIRECTIONS = ("ingress", "egress")
 PROTOCOLS = ("tcp", "udp")
+DEDICATED_TAGS = {("AUTO_CREATE", "true"), ("USE_FOR", "Supabase")}
+
+
+def _carries_dedicated_tags(group):
+    tags = group.get("tags")
+    if not isinstance(tags, list):
+        return False
+    present = {
+        (tag.get("key"), tag.get("value")) for tag in tags if isinstance(tag, dict)
+    }
+    return present >= DEDICATED_TAGS
+
+
+def _rule_matches(rule, direction, protocol, port, source):
+    if not isinstance(rule, dict):
+        return False
+    if rule.get("direction") != direction or rule.get("protocol") != protocol:
+        return False
+    ranged = rule.get("port_range_min") == port and rule.get("port_range_max") == port
+    if str(rule.get("multiport") or "") != str(port) and not ranged:
+        return False
+    if rule.get("remote_ip_prefix") != str(source):
+        return False
+    return rule.get("ethertype") == ("IPv4" if source.version == 4 else "IPv6")
 
 
 def identifier(value):
@@ -392,6 +416,52 @@ class Network:
             raise McpToolError("MCP_SDK_ERROR", "CreateSecurityGroup/v3 returned no security_group")
         return group
 
+    async def ensure_dedicated_group(self, name, description):
+        """Reuse a matching dedicated group (exact name + both flow tags) when one
+        exists, else create it — a creation retry after a failed attempt must not
+        leak a second tagged orphan next to the one the failed attempt left."""
+        existing = await self._find_dedicated_group(name)
+        if existing is not None:
+            return existing
+        return await self.create_group_now(name, description)
+
+    async def _find_dedicated_group(self, name):
+        # Bounded inventory scan (10 pages x 100): VPC group names are not unique,
+        # so the AUTO_CREATE/USE_FOR tag pair is the discriminator for this flow.
+        marker = None
+        for _ in range(10):
+            params = {"limit": 100}
+            if marker is not None:
+                params["marker"] = marker
+            data = await self.koocli.call("VPC", "ListSecurityGroups/v3", params)
+            groups = data.get("security_groups") if isinstance(data, dict) else None
+            if not isinstance(groups, list):
+                return None
+            for group in groups:
+                if (
+                    isinstance(group, dict)
+                    and group.get("name") == name
+                    and _carries_dedicated_tags(group)
+                ):
+                    return group
+            page = data.get("page_info") if isinstance(data, dict) else None
+            marker = page.get("next_marker") if isinstance(page, dict) else None
+            if not marker:
+                return None
+        return None
+
+    async def rule_exists(self, group_id, source_cidr, port, direction="ingress", protocol="tcp"):
+        """Idempotency probe for orchestrated rule adds; best-effort False on read failure."""
+        try:
+            source = ipaddress.ip_network(source_cidr, strict=True)
+            group = await self._read_group(group_id)
+        except (ValueError, TypeError, McpToolError):
+            return False
+        rules = group.get("security_group_rules")
+        if not isinstance(rules, list):
+            return False
+        return any(_rule_matches(rule, direction, protocol, port, source) for rule in rules)
+
     async def add_rule_now(self, group_id, source_cidr, port, direction="ingress", protocol="tcp"):
         """Add one bounded rule directly (no preview/gates); rejects /0 like add_rule."""
         if direction not in DIRECTIONS or protocol not in PROTOCOLS:
@@ -414,6 +484,17 @@ class Network:
                 "MCP_INVALID_ARGS",
                 "Specify a bounded canonical CIDR and port 1-65535; world-wide rules are unsupported",
             ) from None
+        if await self.rule_exists(group_id, source_cidr, port, direction, protocol):
+            # Idempotent retries: a reused group may already carry the rule from a
+            # failed earlier attempt — acknowledge instead of duplicating it.
+            return {
+                "direction": direction,
+                "protocol": protocol,
+                "multiport": str(port),
+                "remote_ip_prefix": str(source),
+                "created": False,
+                "note": "规则已存在，跳过重复添加（重试幂等）",
+            }
         rule = {
             "security_group_id": group_id,
             "direction": direction,

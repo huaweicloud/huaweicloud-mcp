@@ -1309,6 +1309,23 @@ class RenderStorageTests(unittest.TestCase):
         self.assertIn("挂载", out)
         self.assertNotIn("【注意】", out)
 
+    def test_hint_request_schema_shape_renders(self):
+        # The hint mirrors the storage_component request schema
+        # (type/bucket_name/ak/sk) — rendering must read those keys.
+        result = storage_created_fixture()
+        result["storage_component_hint"] = {
+            "enabled": True,
+            "type": "obs",
+            "bucket_name": "supabase-storage-1115",
+            "ak": "经本地请求文件提供",
+            "sk": "经本地请求文件提供",
+        }
+        out = visual.render_storage(result)
+        self.assertIn("supabase-storage-1115", out)
+        self.assertIn("经本地请求文件提供", out)
+        self.assertIn("挂载", out)
+        self.assertNotIn("ak_sk", out)
+
     def test_confirmation_required(self):
         out = visual.render_storage(storage_pending_fixture())
         self.assertIn("【新桶参数规格】", out)

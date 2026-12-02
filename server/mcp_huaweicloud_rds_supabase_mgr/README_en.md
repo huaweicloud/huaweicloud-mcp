@@ -347,7 +347,8 @@ Trae / Gemini CLI / VS Code Copilot and most mainstream clients: top-level
       "env": {
         "HUAWEICLOUD_ACCESS_KEY": "<AK>",
         "HUAWEICLOUD_SECRET_KEY": "<SK>",
-        "HUAWEICLOUD_REGION": "<region, required — see the credentials note above>"
+        "HUAWEICLOUD_REGION": "<region, required — see the credentials note above>",
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_REQUESTS_FILE": "<absolute path to the sensitive-request registry, e.g. ~/.rds-supabase-mgr-requests.json, 0600>"
       }
     }
   }
@@ -377,6 +378,13 @@ published, or for local debugging, run from a source checkout:
 
 `<repository path>` is the absolute path of the source checkout (it must contain
 `server/mcp_huaweicloud_rds_supabase_mgr/`).
+
+Registration templates should pre-provision `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_REQUESTS_FILE` (an operator-provisioned 0600 JSON
+file, see the environment table): sensitive fields of write operations (creation,
+password change, storage wiring) are referenced through it, and an unconfigured
+registry fails fast with `Local request file is not configured`. **No environment
+variable is hot-reloaded — restart the MCP client session after changing
+credentials, region or the requests registry.**
 
 **opencode variant** (`opencode.json`: top-level `mcp.servers`, `command` is an
 **array**, and the environment field is named `environment`):

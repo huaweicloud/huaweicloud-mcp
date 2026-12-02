@@ -217,6 +217,13 @@ KooCLI）：多组全量替换——清单即最终清单，未列入的既有�
 | `MCP_SERVER_PORT` | 否 | streamable-http 端口 | `8000` |
 | `MCP_SERVER_HOST` | 否 | streamable-http 绑定地址 | `0.0.0.0` |
 
+**系统代理注意事项（macOS）**：本服务经华为云 SDK（requests 系）调用云端 API，
+而 Python 的 requests/urllib 会读取 macOS 系统代理设置。若宿主机开启了会做 HTTPS
+MITM 的本地代理（如 Watt Toolkit/Steam++ 等"加速"工具，其证书不在标准信任链），
+华为云 API 调用会报 `CERTIFICATE_VERIFY_FAILED`。处置：为 MCP 注册环境加
+`NO_PROXY=*`（本服务只需直连中国区域端点），或在使用此类代理工具时暂时关闭其
+系统代理；也可经 `REQUESTS_CA_BUNDLE` 信任对应 CA（不推荐）。
+
 ### 安全护栏
 
 全部写工具执行预览/确认双段：`confirm=false` 先持久化十分钟计划并返回 `plan_id`，
@@ -277,7 +284,8 @@ CLI / VS Code Copilot 等主流客户端：顶层 `mcpServers`，`command` 字�
       "env": {
         "HUAWEICLOUD_ACCESS_KEY": "<AK>",
         "HUAWEICLOUD_SECRET_KEY": "<SK>",
-        "HUAWEICLOUD_REGION": "<区域，必填——见上方凭据与区域说明>"
+        "HUAWEICLOUD_REGION": "<区域，必填——见上方凭据与区域说明>",
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_REQUESTS_FILE": "<敏感请求注册表绝对路径，如 ~/.rds-supabase-mgr-requests.json，0600>"
       }
     }
   }
@@ -297,12 +305,19 @@ CLI / VS Code Copilot 等主流客户端：顶层 `mcpServers`，`command` 字�
       "env": {
         "HUAWEICLOUD_ACCESS_KEY": "<AK>",
         "HUAWEICLOUD_SECRET_KEY": "<SK>",
-        "HUAWEICLOUD_REGION": "<区域，必填——见上方凭据与区域说明>"
+        "HUAWEICLOUD_REGION": "<区域，必填——见上方凭据与区域说明>",
+        "HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_REQUESTS_FILE": "<敏感请求注册表绝对路径，如 ~/.rds-supabase-mgr-requests.json，0600>"
       }
     }
   }
 }
 ```
+
+注册模板建议一并预置 `HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_REQUESTS_FILE`（操作方预置的
+0600 JSON 文件，见环境变量表）：创建、改密、存储对接等写操作的敏感字段都经它引用，
+未配置时首次调用会以 `Local request file is not configured` 显式报错。**所有环境变量
+（凭据、区域、请求注册表）变更都不热加载——修改后需重启宿主会话（MCP 客户端）重新拉起
+服务进程。**
 
 其中 `<仓库路径>` 为源码仓库检出目录的绝对路径（该目录下应能看到
 `server/mcp_huaweicloud_rds_supabase_mgr/`）。

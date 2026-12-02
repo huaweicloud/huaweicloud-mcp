@@ -23,6 +23,15 @@ from mcp_huaweicloud_rds_supabase_mgr.client.endpoints import error_detail
 
 PRIVACY_SIGNATURES = ("同意并继续使用", "[USE_ERROR]您输入的是无效字符")
 
+# The embedded obsutil exit code is not authoritative (verified live): `mb`
+# prints a success line with a request id yet exits 6, and `stat` surfaces API
+# errors with exit 0. OBS verdicts therefore come from output text first.
+_OBS_ERROR_LINE = re.compile(r"^\s*Error\b", re.MULTILINE)
+_OBS_HINT = (
+    "Verify the OBS bucket name, credentials and region; see `hcloud OBS <cmd> --help`. "
+    "The embedded obsutil exit code is not authoritative — verdicts come from output text."
+)
+
 
 def locate_binary():
     override = os.getenv("HCLOUD_BIN", "")
@@ -207,16 +216,16 @@ class KoocliClient:
                 f"KooCLI {operation} timed out after {self.timeout}s",
                 hint="A timed-out call may still have been applied; reconcile the resource state before retrying.",
             ) from None
-        if process.returncode != 0:
-            self._raise_failure(
-                operation,
-                process.returncode,
-                (stdout or b"").decode("utf-8", "replace")
-                + (stderr or b"").decode("utf-8", "replace"),
-            )
+        text = (stdout or b"").decode("utf-8", "replace") + (stderr or b"").decode(
+            "utf-8", "replace"
+        )
+        if _OBS_ERROR_LINE.search(text):
+            self._raise_failure(operation, process.returncode, text, hint=_OBS_HINT)
+        if process.returncode != 0 and "successfully" not in text:
+            self._raise_failure(operation, process.returncode, text, hint=_OBS_HINT)
         return (stdout or b"").decode("utf-8", "replace").strip()
 
-    def _raise_failure(self, operation, returncode, text):
+    def _raise_failure(self, operation, returncode, text, hint=None):
         if any(signature in text for signature in PRIVACY_SIGNATURES):
             raise McpToolError(
                 "MCP_CLI_BLOCKED",
@@ -234,5 +243,6 @@ class KoocliClient:
         raise McpToolError(
             "MCP_CLI_ERROR",
             message,
-            hint="Verify the parameters with `hcloud VPC <Operation> --help`, check credentials and region, then retry.",
+            hint=hint
+            or "Verify the parameters with `hcloud VPC <Operation> --help`, check credentials and region, then retry.",
         )

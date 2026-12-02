@@ -184,25 +184,25 @@ class CreationFlowService:
     async def _create_group_pair(self, scenario, subnet_cidr, ingress_cidr):
         """Provision the dedicated groups and their bounded rules; the /0 ingress is
         issued explicitly through KooCLI because the MCP rule primitive rejects it."""
-        app = await self.network.create_group_now("supabase-app-sg", "Supabase应用（自动创建）")
+        app = await self.network.ensure_dedicated_group(
+            "supabase-app-sg", "Supabase应用（自动创建）"
+        )
         app_id = app["id"]
+        open_rule = {
+            "security_group_rule": {
+                "security_group_id": app_id,
+                "direction": "ingress",
+                "ethertype": "IPv4",
+                "protocol": "tcp",
+                "multiport": "8443",
+                "remote_ip_prefix": "0.0.0.0/0",
+                "action": "allow",
+                "priority": 1,
+            }
+        }
         if ingress_cidr == "0.0.0.0/0":
-            await self.koocli.call(
-                "VPC",
-                "CreateSecurityGroupRule/v3",
-                {
-                    "security_group_rule": {
-                        "security_group_id": app_id,
-                        "direction": "ingress",
-                        "ethertype": "IPv4",
-                        "protocol": "tcp",
-                        "multiport": "8443",
-                        "remote_ip_prefix": "0.0.0.0/0",
-                        "action": "allow",
-                        "priority": 1,
-                    }
-                },
-            )
+            if not await self.network.rule_exists(app_id, ingress_cidr, 8443):
+                await self.koocli.call("VPC", "CreateSecurityGroupRule/v3", open_rule)
         else:
             await self.network.add_rule_now(app_id, ingress_cidr, 8443)
         await self.network.add_rule_now(app_id, subnet_cidr, 5432, "egress")
@@ -212,7 +212,7 @@ class CreationFlowService:
         ]
         database_group_id = None
         if scenario == "newly_instance":
-            database = await self.network.create_group_now(
+            database = await self.network.ensure_dedicated_group(
                 "supabase-db-sg", "数据库接入（自动创建）"
             )
             database_group_id = database["id"]

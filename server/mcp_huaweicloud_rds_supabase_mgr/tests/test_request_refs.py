@@ -139,6 +139,25 @@ class RequestReferenceTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(McpToolError):
                 await self.ops.mutate_reference("app", "password", "password-change")
 
+    async def test_missing_configuration_names_the_variable(self):
+        # A missing REQUESTS_FILE is an operator setup gap, not a file-safety
+        # problem — the message and hint must say which variable to set.
+        with (
+            patch.dict(os.environ, {"HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_REQUESTS_FILE": ""}),
+            self.assertRaises(McpToolError) as ctx,
+        ):
+            await self.ops.mutate_reference("app", "password", "password-change")
+        self.assertIn("not configured", ctx.exception.message)
+        self.assertIn("HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_REQUESTS_FILE", ctx.exception.hint)
+
+    async def test_storage_unknown_field_lists_allowed_fields(self):
+        from mcp_huaweicloud_rds_supabase_mgr.service.request_refs import validate_request
+
+        with self.assertRaises(McpToolError) as ctx:
+            validate_request("storage", {"enabled": True, "bucket": "x"})
+        self.assertIn("allowed field(s)", ctx.exception.message)
+        self.assertIn("bucket_name", ctx.exception.message)
+
     async def test_smtp_template_urls_and_invalid_nested_values(self):
         from mcp_huaweicloud_rds_supabase_mgr.service.request_refs import (
             preview_request,

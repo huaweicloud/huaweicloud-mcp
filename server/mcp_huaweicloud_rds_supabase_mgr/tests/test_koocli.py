@@ -227,6 +227,51 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class ObsVerdictTests(unittest.IsolatedAsyncioTestCase):
+    async def test_nonzero_exit_with_success_text_returns_text(self):
+        # Verified live: `mb` prints "Create bucket ... successfully, request id ..."
+        # yet exits 6 — the output text wins over the exit code.
+        proc = FakeProcess(
+            returncode=6,
+            stdout=(
+                b"Start at 2026-12-02 02:40:36\n\n"
+                b"Create bucket [supabase-app-1202] successfully, request id [000001A2]\n"
+                b"Notice: If the configured endpoint is a global domain name"
+            ),
+        )
+        with patch("asyncio.create_subprocess_exec", AsyncMock(return_value=proc)):
+            text = await client().obs("mb", args=["obs://supabase-app-1202"])
+        self.assertIn("successfully", text)
+
+    async def test_exit_zero_error_text_still_fails(self):
+        # Verified live: `stat` surfaces a 403 with exit 0 — the error text fails.
+        proc = FakeProcess(
+            stdout=(
+                b"Start at 2026-12-02 02:40:55\n\n"
+                b"Error: Status [403], error code [InvalidAccessKeyId], "
+                b"error message [The security token is invalid.], request id [000001A2]"
+            ),
+        )
+        with (
+            patch("asyncio.create_subprocess_exec", AsyncMock(return_value=proc)),
+            self.assertRaises(McpToolError) as ctx,
+        ):
+            await client().obs("stat", args=["obs://x"])
+        self.assertEqual(ctx.exception.code, "MCP_CLI_ERROR")
+        self.assertIn("InvalidAccessKeyId", ctx.exception.message)
+        self.assertIn("OBS", ctx.exception.hint)
+
+    async def test_nonzero_exit_without_success_text_fails_with_obs_hint(self):
+        proc = FakeProcess(returncode=6, stdout=b"garbage output")
+        with (
+            patch("asyncio.create_subprocess_exec", AsyncMock(return_value=proc)),
+            self.assertRaises(McpToolError) as ctx,
+        ):
+            await client().obs("mb", args=["obs://x"])
+        self.assertEqual(ctx.exception.code, "MCP_CLI_ERROR")
+        self.assertIn("OBS", ctx.exception.hint)
+
+
 class UseErrorTests(unittest.IsolatedAsyncioTestCase):
     async def test_exit_zero_use_error_surfaces_real_text(self):
         # KooCLI reports unsupported operations as exit code 0 with a [USE_ERROR]
