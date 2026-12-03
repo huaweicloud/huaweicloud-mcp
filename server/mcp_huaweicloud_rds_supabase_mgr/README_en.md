@@ -275,6 +275,18 @@ environment, never as tool parameters.
 | `MCP_SERVER_PORT` | no | streamable-http port | `8000` |
 | `MCP_SERVER_HOST` | no | streamable-http bind address | `0.0.0.0` |
 
+**Configuration levels and credential placement**: binding information
+(region / project / service endpoint) follows the MCP registration level —
+project-level registration lives in the project-root `opencode.json`,
+user-level in the user configuration directory, and project-level overrides
+user-level. Credentials themselves (AK/SK and the like) do not belong in a
+project-level configuration file: project-root configs usually sit inside a
+git repository and plaintext spreads with every commit; if you must inline
+them, add the file to `.gitignore`. Keep the sensitive-request registry
+(REQUESTS_FILE) and delivered key files in a user-level directory (`0600`),
+decoupled from the configuration level — cloud resources are account-level
+assets that outlive projects and reinstalls.
+
 ### Safety guardrails
 
 Every write tool runs a preview/confirm two-phase flow: `confirm=false`

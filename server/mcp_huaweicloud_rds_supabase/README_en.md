@@ -135,6 +135,27 @@ rules:
       tools: ["execute_sql"]
 ```
 
+### Credential Security
+
+Keys are passed in only through environment variables; never paste them into
+issues, logs, or documentation. See the repository SECURITY.md for leak
+handling.
+
+Configuration levels and credential placement:
+
+- Binding information (the gateway URL and which application it targets)
+  follows the MCP registration level: project-level registration lives in the
+  project-root `opencode.json`, user-level in the user configuration
+  directory; project-level overrides user-level.
+- Never place the keys themselves in a project-level configuration file:
+  project-root configs usually sit inside a git repository, and inlined
+  plaintext keys spread with every commit — if you must inline them, add the
+  file to `.gitignore`. Keep key files in a user-level directory (for example
+  `~/.rds-supabase-keys/`, directory `0700`, files `0600`) and inject them at
+  runtime.
+- Cloud keys are account-level assets (they outlive projects and
+  reinstalls): keep delivered key files decoupled from the configuration
+  and do not copy them into project directories.
 
 ### Running
 
