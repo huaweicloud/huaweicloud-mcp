@@ -609,6 +609,101 @@ class ArrangementTests(unittest.IsolatedAsyncioTestCase):
         )
 
 
+    async def test_newly_field_options_catalog_slimmed_to_pointer(self):
+        result = await self.make().arrangement(
+            "newly_instance", az_code="cn-east-3a", needs_public_access=False, needs_ssl=False
+        )
+        options = result["step_modules"]["managed_instance"]["field_options"]
+        flavor = options["flavor_ref"]
+        self.assertNotIn("groups", flavor)
+        self.assertNotIn("values", flavor)
+        self.assertEqual(flavor["recommended"], "rds.pg.n1.medium.2")
+        self.assertEqual(
+            flavor["group_types"],
+            [
+                {"group_type": "general", "label": "通用型", "spec_count": 2},
+                {"group_type": "dedicated", "label": "专属型", "spec_count": 1},
+            ],
+        )
+        self.assertIn("list_db_instance_flavors_with_azs", flavor["full_catalog"])
+        self.assertIn("两回事", flavor["note"])
+        self.assertEqual(options["volume.type"]["recommended"], "ESSD")
+
+    async def test_newly_time_zone_compacted_to_range(self):
+        newly = copy.deepcopy(NEWLY_INSTANCE)
+        values = [f"UTC{offset:+03d}:00" for offset in range(-12, 13)]
+        newly["managed_instance_field_options"]["basic_config.time_zone"] = {
+            "values": values,
+            "recommended": "UTC+08:00",
+            "note": "时区，可省略",
+        }
+        result = await self.make(newly=newly).arrangement(
+            "newly_instance", az_code="cn-east-3a", needs_public_access=False, needs_ssl=False
+        )
+        zone = result["step_modules"]["managed_instance"]["field_options"][
+            "basic_config.time_zone"
+        ]
+        self.assertNotIn("values", zone)
+        self.assertEqual(zone["recommended"], "UTC+08:00")
+        self.assertIn("UTC-12:00", zone["values_range"])
+        self.assertIn("UTC+12:00", zone["values_range"])
+        self.assertIn("25", zone["values_range"])
+        self.assertEqual(zone["note"], "时区，可省略")
+
+    async def test_field_options_without_groups_left_as_is(self):
+        newly = copy.deepcopy(NEWLY_INSTANCE)
+        del newly["managed_instance_field_options"]["flavor_ref"]["groups"]
+        newly["managed_instance_field_options"]["basic_config.time_zone"] = {
+            "recommended": "UTC+08:00",
+            "note": "时区",
+        }
+        result = await self.make(newly=newly).arrangement(
+            "newly_instance", az_code="cn-east-3a", needs_public_access=False, needs_ssl=False
+        )
+        options = result["step_modules"]["managed_instance"]["field_options"]
+        self.assertEqual(options["flavor_ref"]["recommended"], "rds.pg.n1.medium.2")
+        self.assertIn("values", options["flavor_ref"])
+        self.assertNotIn("group_types", options["flavor_ref"])
+        self.assertNotIn("full_catalog", options["flavor_ref"])
+        self.assertEqual(options["basic_config.time_zone"]["recommended"], "UTC+08:00")
+        self.assertNotIn("values_range", options["basic_config.time_zone"])
+
+
+class ToolVisualGateTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        from mcp_huaweicloud_rds_supabase_mgr.tools import planning as planning_tools
+
+        self._planning_tools = planning_tools
+        self._original_service = planning_tools._service
+
+        class StubService:
+            async def arrangement(self, *args, **kwargs):
+                return {
+                    "status": "arrangement_baseline",
+                    "execution": "not_executed",
+                    "manage_type": kwargs.get("manage_type") or (args[0] if args else None),
+                }
+
+        planning_tools._service = StubService()
+
+    def tearDown(self):
+        self._planning_tools._service = self._original_service
+
+    async def test_visual_omitted_by_default(self):
+        result = await self._planning_tools.plan_supabase_creation_arrangement(
+            manage_type="newly_instance"
+        )
+        self.assertEqual(result["status"], "arrangement_baseline")
+        self.assertNotIn("visual", result)
+
+    async def test_visual_included_on_demand(self):
+        result = await self._planning_tools.plan_supabase_creation_arrangement(
+            manage_type="newly_instance", include_visual=True
+        )
+        self.assertEqual(result["status"], "arrangement_baseline")
+        self.assertIn("【托管实例来源决策】", result["visual"])
+
+
 class PlanningAdapterTests(unittest.IsolatedAsyncioTestCase):
     async def test_ssl(self):
         service = PlanningService()

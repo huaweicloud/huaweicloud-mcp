@@ -57,6 +57,11 @@ _OBS_ACQUISITION_OPTIONS = [
     {"key": "new", "name": "新建桶", "note": "全新私有桶，完全隔离，安全可靠"},
 ]
 
+_FLAVOR_CATALOG_POINTER = (
+    "全部可售规格（含逐 AZ 售卖状态）经 list_db_instance_flavors_with_azs"
+    " 或 discover_db_instance_for_create 获取；本编排只保留推荐与匹配结果"
+)
+
 _EIP_PURCHASE_METHOD_OPTIONS = [
     {
         "method": "bandwidth",
@@ -254,6 +259,52 @@ class PlanningService:
         except (TypeError, ValueError):
             return (1, 0, str(value) if value is not None else "")
 
+    @staticmethod
+    def _slim_field_options(fields):
+        """Compact the verbatim flavor catalog and time-zone enumeration in the
+        output: the full catalog already lives in list_db_instance_flavors_with_azs
+        and discover_db_instance_for_create, so the arrangement keeps only the
+        recommendation, the group summary and a pointer. Old-structure blocks
+        without groups or values pass through unchanged."""
+        if not isinstance(fields, dict):
+            return fields
+        slim = dict(fields)
+        flavor = slim.get("flavor_ref")
+        if isinstance(flavor, dict) and isinstance(flavor.get("groups"), list):
+            groups = []
+            for group in flavor["groups"]:
+                if not isinstance(group, dict):
+                    continue
+                specs = group.get("specs")
+                groups.append(
+                    {
+                        "group_type": group.get("group_type"),
+                        "label": group.get("label"),
+                        "spec_count": len(specs) if isinstance(specs, list) else 0,
+                    }
+                )
+            slim["flavor_ref"] = {
+                "recommended": flavor.get("recommended"),
+                "group_types": groups,
+                "full_catalog": _FLAVOR_CATALOG_POINTER,
+                "note": flavor.get("note"),
+            }
+        zone = slim.get("basic_config.time_zone")
+        if isinstance(zone, dict) and isinstance(zone.get("values"), list):
+            values = zone["values"]
+            slim["basic_config.time_zone"] = {
+                "recommended": zone.get("recommended"),
+                "values_range": (
+                    "{} ~ {}（整段，共 {} 值，无半点）".format(
+                        values[0], values[-1], len(values)
+                    )
+                    if values
+                    else "整段 UTC，无半点"
+                ),
+                "note": zone.get("note"),
+            }
+        return slim
+
     async def arrangement(
         self,
         manage_type,
@@ -436,7 +487,7 @@ class PlanningService:
             },
             "flavor_interaction": "实例规格与应用规格分开单独询问：按 group_type 分大类展示全部规格，默认推荐与 Supabase 应用相同的规格（同规格类型且同 vCPU/内存）",
             "volume_interaction": "磁盘类型明确展示（中文名+官方说明+实时兼容规格类型）供用户选择，默认推荐与所选规格兼容的类型",
-            "field_options": fields,
+            "field_options": self._slim_field_options(fields),
             "discovery_status": instance_result.get("discovery_status"),
             "top_level_reminder": instance_result.get("top_level_reminder"),
         }

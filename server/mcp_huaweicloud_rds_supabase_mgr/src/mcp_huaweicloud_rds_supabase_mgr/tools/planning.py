@@ -45,6 +45,7 @@ async def plan_supabase_creation_arrangement(
     needs_ssl: bool | None = None,
     needs_email_login: bool | None = None,
     needs_github_login: bool | None = None,
+    include_visual: bool = False,
 ) -> dict[str, object]:
     """Plan the end-to-end creation arrangement and parameter baseline.
 
@@ -52,7 +53,9 @@ async def plan_supabase_creation_arrangement(
     orchestration flow, network plan, managed-instance flavor and intent
     branches before committing. Planning only — no resources are created.
     SSL and the public EIP are independent configuration modules and are not
-    part of the arrangement. The response includes a visual chart.
+    part of the arrangement. The visual chart duplicates the structured
+    baseline; it is omitted by default to keep the payload compact — pass
+    include_visual=true to receive it.
 
     Args:
         manage_type: newly_instance (create the managed PG together with
@@ -68,9 +71,12 @@ async def plan_supabase_creation_arrangement(
         needs_ssl: intent flag for HTTPS/SSL.
         needs_email_login: intent flag for email-based sign-in.
         needs_github_login: intent flag for GitHub sign-in.
+        include_visual: attach the visual chart of the arrangement
+            (default false).
 
     Returns:
-        Arrangement baseline with flow steps and a visual chart.
+        Arrangement baseline with flow steps; the visual chart only when
+        include_visual is true.
     """
     result = await _service.arrangement(
         manage_type,
@@ -85,7 +91,7 @@ async def plan_supabase_creation_arrangement(
         needs_email_login,
         needs_github_login,
     )
-    if result.get("status") == "arrangement_baseline":
+    if include_visual and result.get("status") == "arrangement_baseline":
         result["visual"] = visual.render_arrangement(result)
     return result
 
