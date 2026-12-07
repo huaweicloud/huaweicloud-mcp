@@ -1,9 +1,24 @@
-# huaweicloud-mcp
+<h1 align="center">HuaweiCloud MCP</h1>
 
-> **语言切换：** [English](./README_en.md) | 中文
+<p align="center">
+  华为云 MCP Server 仓库<br/>
+  为每个华为云服务提供场景化的 MCP 工具，支持本地（stdio）与远程（streamable-http）部署。
+</p>
 
-华为云 MCP Server 共享仓库：为每个华为云服务提供场景化的 MCP 工具，支持本地（stdio）
-与远程（streamable-http）部署。
+<p align="center">
+  <img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT" />
+  <img src="https://badge.mcpx.dev?type=server" alt="MCP Server" title="MCP Server" />
+  <img src="https://img.shields.io/badge/Python-%3E%3D3.10-3776AB?logo=python&logoColor=white" alt="Python >= 3.10" />
+</p>
+
+<p align="center">
+  <a href="./README_en.md">English</a> ·
+  <strong>简体中文</strong> ·
+  <a href="./CONTRIBUTING.md">贡献指南</a> ·
+  <a href="https://github.com/huaweicloud/huaweicloud-mcp/issues">反馈问题</a>
+</p>
+
+---
 
 ## MCP Server 列表
 

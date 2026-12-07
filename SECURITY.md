@@ -1,6 +1,6 @@
 # 安全策略
 
-> **语言切换：** [English](./SECURITY_en.md) | 中文
+> 简体中文 | [English](./SECURITY_en.md)
 
 ## 支持版本
 
@@ -17,7 +17,7 @@
 
 **请勿通过公开的 GitHub Issues 报告安全漏洞。**
 
-请通过 GitHub 内置的[安全公告功能](https://github.com/huaweicloud/.github/security/advisories/new)报告：
+请通过 GitHub 内置的[安全公告功能](https://github.com/huaweicloud/huaweicloud-mcp/security/advisories/new)报告：
 
 1. 进入仓库的 **Security** 标签页
 2. 点击 **"Report a vulnerability"**
@@ -40,3 +40,4 @@
 
 - 请给我们合理的时间修复问题，再公开披露
 - 我们会在安全公告中注明您的贡献（除非您希望匿名）
+- 
