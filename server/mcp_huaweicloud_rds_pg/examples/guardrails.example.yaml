@@ -1,0 +1,26 @@
+# Guardrails example for mcp-huaweicloud-rds-pg.
+# Copy to a private path, adjust, then point the server at it:
+#   export HUAWEICLOUD_MCP_GUARDRAILS_CONFIG=/path/to/guardrails.yaml
+# The file must NOT contain credentials.
+rules:
+  # 1) Hard block: protected production instances are untouchable.
+  - id: block-protected-instances
+    action: block
+    message: "Production instances must not be changed via MCP"
+    match:
+      resources:
+        ids: ["REPLACE_WITH_PROTECTED_INSTANCE_ID_1"]
+
+  # 2) Confirm gate: every change-class tool needs explicit user confirmation.
+  - id: confirm-change-tools
+    action: confirm
+    message: "This change alters a running instance - user confirmation required"
+    match:
+      tools: ["resize_pg_flavor", "update_pg_parameter", "bind_pg_instance_eip"]
+
+  # 3) Warn: bill-generating operations should be surfaced before running.
+  - id: warn-bill-creating-ops
+    action: warn
+    message: "This operation creates billable resources"
+    match:
+      tools: ["create_pg_instance", "create_pg_eip"]

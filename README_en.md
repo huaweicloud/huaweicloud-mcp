@@ -1,8 +1,24 @@
-# huaweicloud-mcp
+<h1 align="center">HuaweiCloud MCP</h1>
 
-> **Language:** English | [中文](./README.md)
+<p align="center">
+  Huawei Cloud MCP Server repository<br/>
+  provides MCP tools for each Huawei Cloud service, supporting both local (stdio) and remote (streamable-http) deployment.。
+</p>
 
-Huawei Cloud MCP Server shared repository: provides MCP tools for each Huawei Cloud service, supporting both local (stdio) and remote (streamable-http) deployment.
+<p align="center">
+  <img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT" />
+  <img src="https://badge.mcpx.dev?type=server" alt="MCP Server" title="MCP Server" />
+  <img src="https://img.shields.io/badge/Python-%3E%3D3.10-3776AB?logo=python&logoColor=white" alt="Python >= 3.10" />
+</p>
+
+<p align="center">
+  <strong>English</strong> ·
+  <a href="./README.md">简体中文</a> ·
+  <a href="./CONTRIBUTING.md">Contributing</a> ·
+  <a href="https://github.com/huaweicloud/huaweicloud-mcp/issues">Issues</a>
+</p>
+
+---
 
 ## MCP Server List
 
@@ -19,6 +35,7 @@ Huawei Cloud MCP Server shared repository: provides MCP tools for each Huawei Cl
 ### Database
 
 - **[GaussDB MCP](server/mcp_huaweicloud_gaussdb/README_en.md)**: Main capabilities include instance management, backups, parameter management, slow SQL analysis, and monitoring.
+- **[RDS PG MCP](server/mcp_huaweicloud_rds_pg/README_en.md)**: RDS for PostgreSQL full-lifecycle operations — instances (create/reboot/stop/resize/extend), backups, databases/users/grants, network, security groups and EIP, monitoring alarms, logs, parameters, and extensions. All write tools enforce two-phase commit (preview → `confirm=true` + plan_id), plan replay protection, and a production-instance protection list.
 
 ## Developer Documentation
 
