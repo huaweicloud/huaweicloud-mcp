@@ -576,6 +576,8 @@ def _module_public_access(module):
     rows = []
     if module.get("applies_when") is not None:
         rows.append(["适用", "", _clip(module.get("applies_when"), 60)])
+    if module.get("timing") is not None:
+        rows.append(["时序", "", _clip(module.get("timing"), 100)])
     if billing_mode.get("fixed") is not None:
         rows.append(["计费模式", "按需（固定）", _clip(billing_mode.get("fixed"), 100)])
         if billing_mode.get("price_source") is not None:
@@ -652,7 +654,9 @@ def render_basic_options(result):
     def joined(key):
         return "；".join(str(item) for item in _list(field(key).get("requirements")))
 
-    storage = _dict(field("storage_component").get("recommended"))
+    storage_field = field("storage_component")
+    storage = _dict(storage_field.get("default"))
+    storage_cell = f"{_scalar(storage.get('enabled'))}（默认）" if storage else "-"
     password = field("password")
     password_parts = []
     if password.get("login_user") is not None:
@@ -672,7 +676,13 @@ def render_basic_options(result):
         ["flavor_ref", recommended("flavor_ref"), note("flavor_ref")],
         ["availability_zone", values("availability_zone"), note("availability_zone")],
         ["password", "-", _clip("；".join(password_parts), 60)],
-        ["storage_component", storage.get("enabled"), note("storage_component")],
+        [
+            "storage_component",
+            storage_cell,
+            _clip(
+                storage_field.get("decision_rule") or note("storage_component"), 60
+            ),
+        ],
     ]
     strategy = _dict(result.get("security_group_strategy"))
     application = _dict(strategy.get("application_group"))
@@ -684,7 +694,12 @@ def render_basic_options(result):
         ["应用组", "出", egress.get("port"), egress.get("note")],
         ["数据库组", "-", "-", _clip(database.get("strategy"), 60)],
     ]
-    blocks = [block(f"Supabase 基本信息（AZ {az}）", table(["字段", "推荐", "说明"], basics_rows))]
+    blocks = [
+        block(
+            f"Supabase 基本信息（AZ {az}）",
+            table(["字段", "推荐/默认", "说明"], basics_rows),
+        )
+    ]
     groups_block = _flavor_groups_block("应用规格分组", options.get("flavor_ref"))
     if groups_block is not None:
         blocks.append(groups_block)

@@ -87,7 +87,8 @@ def basic_options_fixture():
             },
             "storage_component": {
                 "values": [{"enabled": False}, {"enabled": True}],
-                "recommended": {"enabled": False},
+                "default": {"enabled": False},
+                "decision_rule": "有图片/视频/附件等文件上传需求 → enabled:true；无 → enabled:false",
                 "note": "OBS 存储对接",
             },
         },
@@ -486,7 +487,7 @@ def arrangement_fixture():
 def arrangement_flavor_match_fixture():
     result = arrangement_fixture()
     result["step_modules"]["supabase_basics"]["flavor_interaction"] = (
-        "应用规格与实例规格分开单独询问；应用规格从全部可售规格中选择或自定义，推荐通用型 2U4G"
+        "应用规格与实例规格分开单独询问；应用规格从全部可售规格中选择或自定义，推荐生产档（通用型 ≥8GB 最小可售，如 2U8G），2U4G 级不推荐（仅测试验证场景可用）"
     )
     instance = result["step_modules"]["managed_instance"]
     instance["baseline"]["flavor_match"] = {
@@ -598,6 +599,9 @@ class RenderBasicOptionsTests(unittest.TestCase):
         self.assertIn("登录用户 supabase", out)
         self.assertIn("长度 4-64 个字符；必须以字母或中文开头", out)
         self.assertIn("false", out)
+        self.assertIn("推荐/默认", out)
+        self.assertIn("false（默认）", out)
+        self.assertIn("文件上传需求", out)
         self.assertIn("【安全组推荐策略】", out)
         self.assertIn("8443", out)
         self.assertIn("应用服务入口", out)
@@ -1131,7 +1135,8 @@ def arrangement_ssl_public_fixture():
     }
     result["step_modules"]["public_access"] = {
         "status": "planned",
-        "applies_when": "公网访问（needs_public_access；建议默认启用）",
+        "applies_when": "公网访问已确认启用（needs_public_access=true）",
+        "timing": "绑定须应用就绪后；EIP 购买可先于应用——创建等待期内先 create_supabase_eip、应用就绪后立即 bind_supabase_eip 并同步 api_external_url，总时长最短",
         "purchase_method": {
             "options": [
                 {"charge_mode": "postPaid", "name": "按需购买", "note": "随用随停，成本可控"},
@@ -1393,6 +1398,8 @@ class RenderArrangementSslPublicTests(unittest.TestCase):
         self.assertIn("按需购买", out)
         self.assertIn("300M", out)
         self.assertIn("bind_supabase_eip", out)
+        self.assertIn("时序", out)
+        self.assertIn("创建等待期", out)
         self.assertIn("update_supabase_auth_config 同步 api_externa", out)
         self.assertNotIn("【EIP 购买基线】", out)
         self.assertIn("【模块三：网络控制】", out)

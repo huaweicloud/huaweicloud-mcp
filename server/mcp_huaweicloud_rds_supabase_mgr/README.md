@@ -460,7 +460,10 @@ uv run mcp-huaweicloud-rds-supabase-mgr -t streamable-http   # 默认监听 8000
 与默认，挂载已有实例为备选。随后将关键参数模块实时固化——三大必选模块与一个关键可选模块：
 
 - **Supabase 基本信息**：名称建议与命名规则、版本、部署模式与规格（全部可售规格
-  供选择或自定义，推荐通用型 2U4G），来自 `discover_supabase_create_basic_options`。
+  供选择或自定义；**推荐生产档**——通用型、内存 ≥8GB 的最小可售规格（如 2U8G），
+  2U4G 级规格不推荐、仅测试验证场景可用且生产环境不可用；`flavor_options.production`
+  为其结构化契约——具体规格码与 vCPU/内存、最低适配档性质、无生产档时如实告知，
+  必须向用户展示），来自 `discover_supabase_create_basic_options`。
 - **托管实例**：新建来源经 `discover_db_instance_for_create` 返回引擎版本、规格与
   磁盘类型的逐字段推荐——应用规格与实例规格分两次交互单独询问：实例规格按
   group_type 十大类分组展示全部可售规格，默认推荐与应用同规格；磁盘类型明确展示
@@ -499,7 +502,10 @@ URL/JSON 转义与人工抄录错误——预览时若含字母/数字/`-`/`_` �
 #### 新建实例场景（推荐，`create_supabase_with_new_instance`）
 
 1. 意图确认：托管来源取新建实例；是否大文件存储（强烈建议创建时当场定，事后可经
-   `update_supabase_storage` 补开对接）、是否公网访问、是否 HTTPS。
+   `update_supabase_storage` 补开对接）；公网访问安排三选一——创建等待期内提前购
+   EIP（应用就绪后立即绑定并同步 `api_external_url`，总时长最短）、创建完成后再
+   开通（场景四）、仅内网访问（不购 EIP，公网浏览器无法访问。公网浏览器访问必须
+   绑 EIP：购买可先于应用，绑定须应用就绪后）；是否 HTTPS。
 2. 编排基线（场景一）固化必选模块参数与 OBS 对接方案（若启用存储）；`az_code` 触发实时发现，无 VPC 时采纳
    默认推荐并按 `default_create` 建网。
 3. 组装本地请求文件：全部参数与敏感字段（应用密码、数据库密码、存储 AK/SK）

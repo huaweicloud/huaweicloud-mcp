@@ -235,6 +235,50 @@ def _flavor_groups(rows):
     return groups
 
 
+def production_tier(groups):
+    """Smallest sellable general-type application spec with at least 8 GB RAM -
+    the minimum production tier, derived from the live catalog; None when no
+    such tier sells."""
+    candidates = []
+    for group in groups if isinstance(groups, list) else []:
+        if not isinstance(group, dict) or group.get("group_type") != "general":
+            continue
+        for spec in group.get("specs") or []:
+            if not isinstance(spec, dict):
+                continue
+            try:
+                if int(spec.get("ram")) < 8:
+                    continue
+            except (TypeError, ValueError):
+                continue
+            candidates.append(spec)
+    if not candidates:
+        return None
+    candidates.sort(
+        key=lambda spec: (
+            _int_or_zero(spec.get("vcpus")),
+            _int_or_zero(spec.get("ram")),
+            str(spec.get("spec_code")),
+        )
+    )
+    return candidates[0]
+
+
+def production_block(spec):
+    """Structured must-disclose production-tier contract for the application flavor.
+    A bare spec code reads as an ignorable hint; the sizing, the tier semantics and
+    the test-vs-production boundary travel with the code so agents present them
+    to the user instead of skipping."""
+    return {
+        "spec_code": spec.get("spec_code") if spec else None,
+        "vcpus": spec.get("vcpus") if spec else None,
+        "ram": spec.get("ram") if spec else None,
+        "tier_rule": "生产环境最低适配档：通用型、内存 ≥8GB 的最小可售规格；更大负载可在 groups 清单中选更高档",
+        "disclosure": "2U4G 级及内存低于 8GB 的通用型规格不推荐：仅测试验证场景可用，不能用于生产环境；recommended 即本档（生产推荐），更大负载可在 groups 清单中选更高档",
+        "when_null": "无适配档时如实告知用户：本 AZ 暂无生产档应用规格",
+    }
+
+
 async def _manageable_rows(ops):
     """Attachable PG instances for application_type=supabase (the same source as
     list_supabase_manageable_instances); the row shape follows the origin response."""
@@ -1042,6 +1086,8 @@ class BasicOptionsDiscovery:
         preferred = self._preferred_rows(rows, az_code)
         suggested_name = self._suggest_name(existing_names)
         suggested_name = self._suggest_name(existing_names)
+        app_flavor_groups = _flavor_groups(preferred)
+        app_production_tier = production_tier(app_flavor_groups)
         options = {
             "name": {
                 "requirements": [
@@ -1065,9 +1111,11 @@ class BasicOptionsDiscovery:
                 % ("支持" if ha_supported else "不支持"),
             },
             "flavor_ref": {
-                "recommended": _recommend_flavor(preferred),
-                "groups": _flavor_groups(preferred),
-                "note": "应用规格（rds.supabase.*）——编排时与托管实例规格分开单独询问：展示全部可售规格（含规格类型/vCPU/内存）供用户选择或自定义输入；推荐通用型 2U4G；与托管实例规格（rds.pg.*）是两回事",
+                "recommended": app_production_tier.get("spec_code") if app_production_tier else None,
+                "groups": app_flavor_groups,
+                "production_hint": app_production_tier.get("spec_code") if app_production_tier else None,
+                "production": production_block(app_production_tier),
+                "note": "应用规格（rds.supabase.*）——编排时与托管实例规格分开单独询问：展示全部可售规格（含规格类型/vCPU/内存）供用户选择或自定义输入；recommended 为生产推荐档（通用型、内存 ≥8GB 的最小可售规格，如 2U8G），2U4G 级规格不推荐、仅测试验证场景可用且不能用于生产环境（须向用户告知），生产档契约见 production 块并必须向用户展示；无生产档时 recommended 为 null，如实告知用户；与托管实例规格（rds.pg.*）是两回事",
             },
             "availability_zone": {
                 "values": [az_code],
@@ -1083,8 +1131,9 @@ class BasicOptionsDiscovery:
             },
             "storage_component": {
                 "values": [{"enabled": False}, {"enabled": True}],
-                "recommended": {"enabled": False},
-                "note": "OBS 存储对接：有图片/视频/大文件需求才启用；启用需桶名与 AK/SK（经本地请求文件）",
+                "default": {"enabled": False},
+                "decision_rule": "有图片/视频/附件等文件上传需求 → enabled:true，创建时当场接入；无 → enabled:false，事后可经 update_supabase_storage 补开",
+                "note": "OBS 存储对接为意图驱动字段：default 是用户意图未明时的回退值，不是推荐；启用需桶名与 AK/SK（经本地请求文件）",
             },
         }
         return {
