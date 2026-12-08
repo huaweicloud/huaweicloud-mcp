@@ -5,15 +5,7 @@
 
 from huaweicloud_mcp_core import build_server
 
-try:
-    from importlib.metadata import PackageNotFoundError
-    from importlib.metadata import version as _dist_version
-
-    _version = _dist_version("mcp-huaweicloud-rds-supabase")
-except PackageNotFoundError:
-    _version = "0.0.0"
-
-mcp = build_server("mcp_huaweicloud_rds_supabase", version=_version)
+mcp = build_server("mcp_huaweicloud_rds_supabase")
 
 # Bottom-up registration. The import order below is the upstream TypeScript
 # tool registration order (database, project, auth_users, storage, platform,
