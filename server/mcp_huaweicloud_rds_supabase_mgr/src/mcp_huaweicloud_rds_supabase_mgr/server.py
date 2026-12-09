@@ -7,14 +7,7 @@ import os
 
 from huaweicloud_mcp_core.server import build_server
 
-try:
-    from importlib.metadata import version as _dist_version
-
-    _version = _dist_version("mcp-huaweicloud-rds-supabase-mgr")
-except Exception:
-    _version = "0.0.0"
-
-mcp = build_server("mcp_huaweicloud_rds_supabase_mgr", version=_version)
+mcp = build_server("mcp_huaweicloud_rds_supabase_mgr")
 
 # Product input validation runs BEFORE the shared guardrail pipeline: unknown
 # argument names and values must never reach the guardrails audit log (they
