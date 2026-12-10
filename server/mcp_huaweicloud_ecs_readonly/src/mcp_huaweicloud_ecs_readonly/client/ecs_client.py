@@ -5,7 +5,6 @@
 
 from __future__ import annotations
 
-import os
 from typing import Any
 
 from huaweicloud_mcp_core.config import McpSettings
@@ -47,25 +46,10 @@ class EcsClient:
                 # map entry follows https://ecs.<region>.myhuaweicloud.com, so
                 # synthesize on that pattern instead of failing at construction.
                 sdk_region = Region(region_id, f"https://ecs.{region_id}.myhuaweicloud.com")
-        from huaweicloudsdkcore.http.http_config import HttpConfig
-
-        # Internal test regions (e.g. cn-southwest-242) present a self-signed
-        # certificate over the VPN tunnel. Only skip TLS validation when the
-        # operator explicitly lists this region; off by default and never applied
-        # to unlisted regions, so public regions stay strictly verified.
-        skip_regions = {
-            r.strip()
-            for r in os.getenv("HUAWEICLOUD_MCP_SKIP_SSL_VERIFY_REGIONS", "").split(",")
-            if r.strip()
-        }
-        http_config = HttpConfig.get_default_config()
-        if region_id in skip_regions:
-            http_config.ignore_ssl_verification = True
         self._client = (
             _SdkEcsClient.new_builder()
             .with_credentials(build_credentials(CredentialScope.PROJECT, self._settings))
             .with_region(sdk_region)
-            .with_http_config(http_config)
             .build()
         )
 

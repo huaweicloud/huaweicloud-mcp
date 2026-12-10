@@ -20,10 +20,10 @@ async def list_servers(
     status: str | None = None,
     limit: int = 20,
 ) -> dict[str, Any]:
-    """List ECS servers in the region with optional filters.
+    """List multiple ECS servers in the region with optional name/status filters.
 
     Scenario: get an overview of existing servers before running any lifecycle
-    operation (create / update / delete), e.g. to pick target server ids.
+    operation (create / update / delete), e.g. to pick target server ids. Use this when the user wants to browse, filter, or count servers. Use show_server (not this tool) when the user wants details of ONE specific server.
 
     Args:
         name: Case-insensitive substring filter on server name.
@@ -191,7 +191,7 @@ async def create_on_demand_server(
     is_auto_rename: bool = False,
     confirm: bool = False,
 ) -> dict[str, Any]:
-    """Create on-demand (pay-per-use) ECS servers.
+    """Create (provision) on-demand ECS servers -- this tool CREATES new servers.
 
     Scenario: spin up servers billed per second while running, e.g. for
     short-lived workloads ("open a cheap test box for an hour"). Network and
@@ -319,3 +319,41 @@ async def delete_servers(
         delete_publicip=delete_publicip,
         confirm=confirm,
     )
+
+
+@mcp.tool()
+@guard(risk=ToolRisk.WRITE)
+async def create_server_group(
+    name: str, policy: str = "anti-affinity", confirm: bool = False,
+) -> dict[str, Any]:
+    """Create a server group -- creates a new resource, NOT a server instance.
+    Scenario: the user wants to create a server group for anti-affinity, e.g. "create server group web-group".
+    This creates a server group resource, NOT a server instance. Use create_on_demand_server
+    (not this tool) when the user wants to create a server.
+    Args:
+        name: Server group name.
+        policy: Placement policy, "anti-affinity" (default) or "affinity".
+        confirm: Must be true to actually create; false returns a preview only.
+    """
+    return await EcsLifecycleService().create_server_group(
+        name=name, policy=policy, confirm=confirm,
+    )
+
+
+@mcp.tool()
+@guard(risk=ToolRisk.DANGEROUS)
+async def delete_server_group(
+    server_group_id: str, confirm: bool = False,
+) -> dict[str, Any]:
+    """Delete a server group permanently -- deletes a resource, NOT a server instance.
+    Scenario: the user wants to remove a server group, e.g. "delete server group sg-001".
+    This deletes a server group resource, NOT a server instance. Use delete_servers
+    (not this tool) when the user wants to delete server instances.
+    Args:
+        server_group_id: The server group id to delete.
+        confirm: Must be true to actually delete; false returns a preview only.
+    """
+    return await EcsLifecycleService().delete_server_group(
+        server_group_id=server_group_id, confirm=confirm,
+    )
+

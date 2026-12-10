@@ -134,17 +134,12 @@ async def test_list_all_servers_wraps_connection_failures() -> None:
 class _FakeBuilder:
     def __init__(self) -> None:
         self.regions: list[Any] = []
-        self.http_config: Any = None
 
     def with_credentials(self, credentials: Any) -> _FakeBuilder:
         return self
 
     def with_region(self, region: Any) -> _FakeBuilder:
         self.regions.append(region)
-        return self
-
-    def with_http_config(self, config: Any) -> _FakeBuilder:
-        self.http_config = config
         return self
 
     def build(self) -> str:
@@ -166,14 +161,11 @@ def _build_client(
     *,
     region: str,
     endpoint: str | None = None,
-    skip_regions_env: str | None = None,
 ) -> _FakeBuilder:
     pytest.importorskip("huaweicloudsdkecs")
     import huaweicloudsdkecs.v2 as sdk_v2
 
     monkeypatch.setattr(sdk_v2, "EcsClient", _FakeSdkEcsClient)
-    if skip_regions_env is not None:
-        monkeypatch.setenv("HUAWEICLOUD_MCP_SKIP_SSL_VERIFY_REGIONS", skip_regions_env)
     settings = McpSettings(
         access_key="AKTESTKEY000001",
         secret_key="sk" + "0" * 38,
@@ -204,31 +196,3 @@ def test_client_endpoint_override_beats_region_map(monkeypatch: pytest.MonkeyPat
 def test_client_uses_sdk_region_map_when_known(monkeypatch: pytest.MonkeyPatch) -> None:
     builder = _build_client(monkeypatch, region="cn-north-4")
     assert builder.regions[0].id == "cn-north-4"
-
-
-def test_client_skips_ssl_verify_for_listed_region(monkeypatch: pytest.MonkeyPatch) -> None:
-    builder = _build_client(
-        monkeypatch,
-        region="cn-southwest-242",
-        skip_regions_env="cn-southwest-242, cn-southwest-246",
-    )
-    assert builder.http_config is not None
-    assert builder.http_config.ignore_ssl_verification is True
-
-
-def test_client_keeps_ssl_verify_for_unlisted_region(monkeypatch: pytest.MonkeyPatch) -> None:
-    # Region not in the skip list must keep strict TLS validation, even when
-    # the env var names another region.
-    builder = _build_client(
-        monkeypatch,
-        region="cn-north-4",
-        skip_regions_env="cn-southwest-242",
-    )
-    assert builder.http_config is not None
-    assert builder.http_config.ignore_ssl_verification is False
-
-
-def test_client_keeps_ssl_verify_when_env_unset(monkeypatch: pytest.MonkeyPatch) -> None:
-    builder = _build_client(monkeypatch, region="cn-southwest-242")
-    assert builder.http_config is not None
-    assert builder.http_config.ignore_ssl_verification is False
