@@ -5,6 +5,7 @@
 
 import asyncio
 import re
+import sqlite3
 import time
 
 from huaweicloud_mcp_core.errors import McpToolError
@@ -1020,7 +1021,20 @@ class Operations:
     async def job(self, job_id):
         job_id = segment(job_id)
         _, data = await self.client.request("GET", "/v3/{project}/jobs", query={"id": job_id})
-        return job_result(data, job_id)
+        result = job_result(data, job_id)
+        if result["task_status"] in ("completed", "failed"):
+            # Ledger self-healing: observing a job's terminal state resolves the
+            # ledger rows bound to it, releasing the equivalent-intent guard.
+            # The outcome is reported in the envelope — never swallowed, and a
+            # maintenance failure never breaks the status read.
+            try:
+                self.plans.resolve_job(job_id, result["task_status"])
+                result["ledger_resolution"] = "resolved"
+            except McpToolError as error:
+                result["ledger_resolution"] = f"skipped: {error.code}"
+            except sqlite3.Error:
+                result["ledger_resolution"] = "skipped: ledger storage error"
+        return result
 
     async def wait_job(self, job_id, max_attempts=3, interval_seconds=2, sleep=asyncio.sleep):
         # Creation jobs run 20-25 minutes: interval 10s with 210 attempts (~35
