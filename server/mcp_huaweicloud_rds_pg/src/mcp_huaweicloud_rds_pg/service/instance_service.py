@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import asyncio
+import sqlite3
 import time
 from typing import TYPE_CHECKING, Any, cast
 
@@ -140,6 +141,20 @@ class InstanceService:
                 " is still running - poll again."
             ],
         )
+        status = str(result.get("status") or "").lower()
+        if status in ("completed", "failed"):
+            # Ledger self-healing: observing a job's terminal state resolves
+            # the ledger rows bound to it, releasing the equivalent-intent
+            # guard. The outcome is reported in the envelope - never
+            # swallowed, and a maintenance failure never breaks the status
+            # read.
+            try:
+                self._plans.resolve_job(job_id, status)
+                result["ledger_resolution"] = "resolved"
+            except McpToolError as error:
+                result["ledger_resolution"] = f"skipped: {error.code}"
+            except sqlite3.Error:
+                result["ledger_resolution"] = "skipped: ledger storage error"
         if waited:
             result["waited"] = True
         return result

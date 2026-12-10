@@ -222,12 +222,16 @@ class ConnectionService:
     ) -> dict[str, Any]:
         import re
 
-        if not re.fullmatch(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?", dns_name or ""):
+        # Official API rule (user guide 4.7.2): prefix 8-63 chars,
+        # letters or digits. The cloud API does not accept hyphens in
+        # the DNS name prefix.
+        if not re.fullmatch(r"[a-zA-Z0-9]{8,63}", dns_name or ""):
             raise McpToolError(
                 "MCP_INVALID_ARGS",
-                "dns_name must be lowercase letters, digits and hyphens"
-                " (no leading/trailing hyphen)",
-                hint="Example: e2e-test-db",
+                "dns_name must be 8-63 characters of letters or digits"
+                " (no hyphens, per the official naming rule)",
+                hint="Example: e2etestdb01; the suffix .postgresql.rds is"
+                " appended automatically - only the prefix is customizable",
             )
         return await run_mutation(
             tool_name="update_pg_dns_name",
