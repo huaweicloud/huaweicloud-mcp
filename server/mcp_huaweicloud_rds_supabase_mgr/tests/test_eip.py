@@ -11,7 +11,7 @@ from huaweicloud_mcp_core.errors import McpToolError
 from mcp_huaweicloud_rds_supabase_mgr.client.koocli import flatten_params
 from mcp_huaweicloud_rds_supabase_mgr.service.eip import EipService
 
-TAG_VALUE = "Supabase应用公网访问，自动创建的"
+TAG_VALUE = "supabase-app-public-access"
 
 
 class FakeKoocli:
@@ -274,7 +274,7 @@ class EipServiceTests(unittest.IsolatedAsyncioTestCase):
         for case in (
             {"billing_method": "x"},
             {"billing_method": "prePaid"},
-            {"bandwidth_size_mbps": 4},
+            {"bandwidth_size_mbps": 0},
             {"bandwidth_size_mbps": 1001},
             {"bandwidth_size_mbps": "300"},
             {"bandwidth_size_mbps": None},
@@ -285,6 +285,14 @@ class EipServiceTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(McpToolError) as ctx:
                 await self.service.ensure_publicip(prefer_idle=False, **case)
             self.assertEqual(ctx.exception.code, "MCP_INVALID_ARGS")
+        self.assertEqual(self.koocli.calls, [])
+
+    async def test_one_mbps_bandwidth_accepted(self):
+        preview = await self.service.ensure_publicip(
+            prefer_idle=False, billing_method="traffic", bandwidth_size_mbps=1
+        )
+        self.assertEqual(preview["mode"], "confirmation_required")
+        self.assertTrue(preview["plan_id"])
         self.assertEqual(self.koocli.calls, [])
 
     async def test_broken_plan_refused_and_left_prepared(self):
@@ -538,6 +546,7 @@ class EipServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["status"], "created")
         self.assertEqual(result["eip"]["id"], "e-7")
         self.assertIn("USAGE_FOR 标签写入失败", result["tag_warning"])
+        self.assertIn("tag failed", result["tag_warning"])
         self.assertEqual(self.service.plans.inspect(preview["plan_id"])["state"], "accepted")
 
     def test_view_tolerates_flat_and_nested_shapes(self):

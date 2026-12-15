@@ -31,8 +31,8 @@ async def create_supabase_eip(
     bandwidth (bandwidth-billed: heavy or steady traffic) or traffic
     (traffic-billed: low or bursty traffic; bandwidth acts as peak cap with a
     300 Mbps per-EIP ceiling) — no default; a missing value is rejected.
-    Bandwidth size is likewise a user decision (bandwidth 5-1000 / traffic
-    5-300). The preview shows the pricing scheme (cost = bandwidth/traffic
+    Bandwidth size is likewise a user decision (bandwidth 1-1000 / traffic
+    1-300). The preview shows the pricing scheme (cost = bandwidth/traffic
     fee + IP retention fee; unit prices follow the official price page).
     The response includes a visual chart.
 

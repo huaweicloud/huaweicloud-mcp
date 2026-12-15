@@ -10,7 +10,8 @@ from mcp_huaweicloud_rds_supabase_mgr.failures import RecoveryError
 from mcp_huaweicloud_rds_supabase_mgr.service.plans import PlanStore, fingerprint
 
 EIP_PATH = "/v3/{project}/eip/eips"
-USAGE_TAG = "Supabase应用公网访问，自动创建的"
+# Tag value rule (EIP tag API): letters, digits, underscores, periods, hyphens, up to 43 chars.
+USAGE_TAG = "supabase-app-public-access"
 
 
 def _error_label(error):
@@ -22,7 +23,7 @@ def _error_label(error):
 
 class EipService:
     """EIP purchase via KooCLI (hcloud EIP service): idle-first selection or a new
-    dedicated full-dynamic-BGP EIP. Baseline: pay-per-use recommended, bandwidth 5-1000M."""
+    dedicated full-dynamic-BGP EIP. Baseline: pay-per-use recommended, bandwidth 1-1000M."""
 
     def __init__(self, koocli=None, plans=None, ledger=None):
         self.koocli = koocli or KoocliClient()
@@ -157,9 +158,9 @@ class EipService:
                 "MCP_INVALID_ARGS",
                 "带宽大小由用户决策（%s），无默认推荐——带宽为收费项，创建即持续计费直至释放"
                 % (
-                    "5-300 Mbps 整数；按流量计费下带宽为峰值限速（单 EIP 上限 300Mbps）"
+                    "1-300 Mbps 整数；按流量计费下带宽为峰值限速（单 EIP 上限 300Mbps）"
                     if billing_method == "traffic"
-                    else "5-1000 Mbps 整数；按带宽计费下大小即计费尺寸"
+                    else "1-1000 Mbps 整数；按带宽计费下大小即计费尺寸"
                 ),
                 hint="收费标准见 https://support.huaweicloud.com/price-eip/eip_billing_0007.html 与官网价格详情；空闲复用路径（prefer_idle=true 且存在空闲 EIP）无需带宽参数",
             )
@@ -200,7 +201,7 @@ class EipService:
         if bandwidth_size_mbps is not None and (
             not isinstance(bandwidth_size_mbps, int)
             or isinstance(bandwidth_size_mbps, bool)
-            or not 5 <= bandwidth_size_mbps <= size_ceiling
+            or not 1 <= bandwidth_size_mbps <= size_ceiling
         ):
             suffix = (
                 " (按流量计费单 EIP 带宽峰值上限 300Mbps，官方约束)"
@@ -209,7 +210,7 @@ class EipService:
             )
             raise McpToolError(
                 "MCP_INVALID_ARGS",
-                f"bandwidth_size_mbps must be an integer between 5 and {size_ceiling}{suffix}",
+                f"bandwidth_size_mbps must be an integer between 1 and {size_ceiling}{suffix}",
             )
         if name is not None and (not isinstance(name, str) or len(name) > 64):
             raise McpToolError("MCP_INVALID_ARGS", "name must be a string of at most 64 characters")
@@ -248,9 +249,9 @@ class EipService:
                 "MCP_INVALID_ARGS",
                 "带宽大小由用户决策（%s），无默认推荐——带宽为收费项，创建即持续计费直至释放"
                 % (
-                    "5-300 Mbps 整数；按流量计费下带宽为峰值限速（单 EIP 上限 300Mbps）"
+                    "1-300 Mbps 整数；按流量计费下带宽为峰值限速（单 EIP 上限 300Mbps）"
                     if billing_method == "traffic"
-                    else "5-1000 Mbps 整数；按带宽计费下大小即计费尺寸"
+                    else "1-1000 Mbps 整数；按带宽计费下大小即计费尺寸"
                 ),
                 hint="收费标准见 https://support.huaweicloud.com/price-eip/eip_billing_0007.html 与官网价格详情；空闲复用路径（prefer_idle=true 且存在空闲 EIP）无需带宽参数",
             )
@@ -390,7 +391,11 @@ class EipService:
                 },
             )
         except BaseException as error:
-            tag_warning = f"USAGE_FOR 标签写入失败（{_error_label(error)}）：EIP 已创建；标签用于来源标识，可稍后经控制台或 hcloud 补写"
+            detail = _error_label(error)
+            message = str(getattr(error, "message", "") or "").strip()
+            if message:
+                detail = f"{detail}: {message[:160]}"
+            tag_warning = f"USAGE_FOR 标签写入失败（{detail}）：EIP 已创建；标签用于来源标识，可稍后经控制台或 hcloud 补写"
         return tag_warning
 
     async def _created_result(

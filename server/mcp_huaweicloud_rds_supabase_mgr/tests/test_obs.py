@@ -379,6 +379,22 @@ class ObsServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("storage_component", result["note"])
         self.assertEqual(self.service.plans.inspect(preview["plan_id"])["state"], "accepted")
 
+    async def test_ensure_bucket_now_does_not_claim_block_when_it_fails(self):
+        self.koocli.push(McpToolError("MCP_CLI_ERROR", "KooCLI stat failed: NoSuchBucket"))
+        self.koocli.push("Create bucket successfully")
+        self.koocli.push(
+            McpToolError(
+                "MCP_CLI_ERROR",
+                "KooCLI put-public-access-block failed with exit code 255: Start at x"
+                " Error: Status [405], error code [MethodNotAllowed]",
+            )
+        )
+        result = await self.service.ensure_bucket_now("supabase-my-app")
+        self.assertTrue(result["created"])
+        self.assertIn("阻止公共访问设置未成功", result["note"])
+        self.assertIn("Status [405]", result["note"])
+        self.assertNotIn("阻止公共访问已设置", result["note"])
+
     async def test_create_bucket_single_az_omits_az_flag(self):
         preview = await self.service.create_bucket("My App", redundancy="single_az")
         self.assertEqual(preview["spec"]["redundancy"], "单AZ存储（single_az）")

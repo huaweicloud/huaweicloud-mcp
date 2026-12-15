@@ -953,6 +953,33 @@ class RenderEipTests(unittest.TestCase):
         self.assertIn("0.02", out)
         self.assertIn("费用构成", out)
 
+    def test_nested_eip_view_fields_are_rendered(self):
+        out = visual.render_eip(
+            {
+                "mode": "created",
+                "status": "created",
+                "eip": {
+                    "id": "e-9",
+                    "public_ip_address": "1.95.1.2",
+                    "alias": "supabase-app-eip",
+                    "status": "DOWN",
+                    "bandwidth_size_mbps": 1,
+                    "billing_method": "traffic",
+                    "charge_mode": "traffic",
+                    "publicip_type": "5_bgp",
+                    "share_type": "PER",
+                },
+                "billing": {
+                    "method": "按流量计费——流量费按出云流量 GB 计费（入云不计）",
+                },
+            }
+        )
+        self.assertIn("1.95.1.2", out)
+        self.assertIn("e-9", out)
+        self.assertIn("1", out)
+        self.assertIn("traffic", out)
+        self.assertIn("按流量计费", out)
+
     def test_missing_keys_do_not_raise(self):
         out = visual.render_eip({})
         self.assertIn("【弹性 EIP】", out)

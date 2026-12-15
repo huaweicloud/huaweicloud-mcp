@@ -18,7 +18,7 @@ EIP_AUTOMATION = [
         "args": {
             "prefer_idle": True,
             "billing_method": "<用户按场景选择：bandwidth 按带宽计费 / traffic 按流量计费>",
-            "bandwidth_size_mbps": "<用户决策（bandwidth 5-1000 / traffic 5-300 峰值限速）>",
+            "bandwidth_size_mbps": "<用户决策（bandwidth 1-1000 / traffic 1-300 峰值限速）>",
         },
     },
     {
@@ -350,6 +350,7 @@ class CreationFlowService:
         }
         response = {
             **echoed,
+            "scenario": scenario,
             "security_groups": groups,
             "workflow": self._workflow(result, scenario),
         }

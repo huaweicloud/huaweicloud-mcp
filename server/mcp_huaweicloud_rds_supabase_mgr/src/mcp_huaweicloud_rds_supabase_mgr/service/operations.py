@@ -1037,9 +1037,9 @@ class Operations:
         return result
 
     async def wait_job(self, job_id, max_attempts=3, interval_seconds=2, sleep=asyncio.sleep):
-        # Creation jobs run 20-25 minutes: interval 10s with 210 attempts (~35
-        # minutes) is the creation-scale recipe; the total wait is capped at
-        # 3600s so a stray call cannot pin the session for hours.
+        # Wait in bounded chunks; the total is capped at 3600s. Clients may
+        # time out a single request earlier, so keep each call short and poll
+        # again as needed.
         if (
             not isinstance(max_attempts, int)
             or isinstance(max_attempts, bool)
