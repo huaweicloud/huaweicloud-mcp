@@ -46,6 +46,36 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertTrue(report["cloud_ready"])
         self.assertFalse(report["network_attempted"])
         self.assertNotIn("private-", result.stdout + result.stderr)
+
+    def test_check_allows_omitted_optional_endpoint_and_project(self):
+        result = self.run_cli(
+            "check",
+            config={
+                "HUAWEICLOUD_ACCESS_KEY": "private-ak",
+                "HUAWEICLOUD_SECRET_KEY": "private-sk",
+            },
+        )
+        self.assertEqual(result.returncode, 0, result.stdout)
+        report = json.loads(result.stdout)
+        self.assertTrue(report["cloud_ready"])
+        self.assertTrue(report["checks"]["endpoint_valid"])
+        self.assertTrue(report["checks"]["project_valid"])
+        self.assertFalse(report["network_attempted"])
+        self.assertNotIn("private-", result.stdout + result.stderr)
+
+    def test_check_rejects_malformed_project(self):
+        result = self.run_cli(
+            "check",
+            config={
+                "HUAWEICLOUD_PROJECT_ID": "bad value!",
+                "HUAWEICLOUD_ACCESS_KEY": "private-ak",
+                "HUAWEICLOUD_SECRET_KEY": "private-sk",
+            },
+        )
+        self.assertEqual(result.returncode, 2)
+        report = json.loads(result.stdout)
+        self.assertFalse(report["checks"]["project_valid"])
+        self.assertFalse(report["cloud_ready"])
         self.assertNotIn("example.invalid", result.stdout + result.stderr)
 
     def test_invalid_url_and_header_rejected_locally(self):
