@@ -1023,10 +1023,10 @@ class Operations:
         _, data = await self.client.request("GET", "/v3/{project}/jobs", query={"id": job_id})
         result = job_result(data, job_id)
         if result["task_status"] in ("completed", "failed"):
-            # Ledger self-healing: observing a job's terminal state resolves the
-            # ledger rows bound to it, releasing the equivalent-intent guard.
-            # The outcome is reported in the envelope — never swallowed, and a
-            # maintenance failure never breaks the status read.
+            # When a job reaches a final state, update the ledger records bound
+            # to it so equivalent intents are no longer blocked. The result of
+            # the update is returned in ledger_resolution; a failure to update
+            # the ledger must not fail the job status read.
             try:
                 self.plans.resolve_job(job_id, result["task_status"])
                 result["ledger_resolution"] = "resolved"

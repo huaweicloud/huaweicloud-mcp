@@ -15,9 +15,9 @@ from pathlib import Path
 from huaweicloud_mcp_core.errors import McpToolError
 
 
-# Unresolved ledger rows (submitted/unknown) auto-release this many seconds
-# after their plan expiry: crash orphans and unknown-outcome records keep their
-# evidence but stop blocking equivalent intents once the window passes.
+# A plan record in 'submitted' or 'unknown' state stops blocking equivalent
+# intents this many seconds after the plan's expiry. Records whose outcome was
+# never confirmed therefore do not block forever.
 _UNRESOLVED_WINDOW = 86400
 
 
@@ -65,12 +65,11 @@ class PlanStore:
             db.close()
 
     def _sweep(self, db):
-        """Opportunistic ledger maintenance on every connection.
+        """Mark stale plan records on connection.
 
-        Expired prepared plans become 'expired' (they never blocked equivalent
-        intents, this only keeps the table honest); submitted/unknown records
-        older than the unresolved window become 'unresolved_timeout' so crash
-        orphans and unknown outcomes stop blocking after a bounded time.
+        Expired prepared plans are marked 'expired'. Submitted/unknown records
+        whose plan expiry is older than the unresolved window are marked
+        'unresolved_timeout' and no longer block equivalent intents.
         """
         now = time.time()
         db.execute(
@@ -105,10 +104,10 @@ class PlanStore:
                     "Plan missing, changed, expired or already used",
                     hint="Preview again only after reconciling prior executions.",
                 )
-            # 'accepted' records no longer block: the cloud-side target re-read
-            # before mutation is the in-flight guard; a finished execution is a
-            # resolved outcome, and legitimate repeats of the same intent
-            # (start/stop cycles, re-tests, config re-applies) must pass.
+            # 'accepted' records do not block. The operation was already
+            # submitted, and each mutation still re-reads the target before
+            # writing. Repeating the same request (for example start/stop
+            # cycles or re-tests) must be allowed.
             blocker = db.execute(
                 "SELECT id,state,job,expires FROM plans WHERE digest=?"
                 " AND state IN ('submitted','unknown') ORDER BY expires DESC LIMIT 1",
@@ -119,24 +118,25 @@ class PlanStore:
                 raise McpToolError(
                     "MCP_GUARDRAIL_BLOCKED",
                     "Equivalent intent has an unresolved execution"
-                    f" (prior record {blocker[0]}, state {blocker[1]},"
-                    f" job {blocker[2] or 'n/a'}, recorded ~{age}s ago)",
+                    f" (record {blocker[0]}, state {blocker[1]},"
+                    f" job {blocker[2] or 'none'}, {age}s ago)",
                     hint=(
-                        "Observe that job with show_operation_job_status to its"
-                        " terminal state to resolve it; records without a job id or"
-                        " left unobserved auto-release after the unresolved window"
-                        f" ({_UNRESOLVED_WINDOW}s). Reconcile the outcome; do not"
-                        " replay or delete ledger rows."
+                        "Check that job with show_operation_job_status until it"
+                        " reaches a final state; the block is cleared once the job"
+                        " finishes, or automatically after"
+                        f" {_UNRESOLVED_WINDOW // 3600} hours if the job cannot be"
+                        " checked. Verify the result before retrying; do not replay"
+                        " the request or delete ledger records."
                     ),
                 )
             db.execute("UPDATE plans SET state='submitted' WHERE id=?", (plan,))
 
     def resolve_job(self, job, resolved_state):
-        """Mark ledger rows bound to a job as resolved once its terminal state is observed.
+        """Update ledger records for a job once its final state is known.
 
-        Called from job observation: 'accepted'/'unknown' rows carrying the job
-        id become 'completed' (job succeeded) or 'failed' (job failed), which
-        releases the equivalent-intent guard while keeping the record.
+        Records in 'accepted', 'submitted' or 'unknown' state that carry the
+        job id are set to 'completed' or 'failed' according to the job state,
+        so they no longer block equivalent intents.
         """
         if resolved_state not in ("completed", "failed"):
             raise ValueError("Invalid resolution state")
