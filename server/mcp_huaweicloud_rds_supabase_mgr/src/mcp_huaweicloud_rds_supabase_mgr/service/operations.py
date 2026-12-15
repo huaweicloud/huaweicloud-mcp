@@ -1191,16 +1191,54 @@ class Operations:
                 ],
                 "validation_scope": "Known structural contract only; backend policy and live acceptance remain required.",
             }
-        elif action in ("storage", "auth_config"):
+        elif action == "storage":
             notices = {
                 "warnings": [
                     "Review all changed fields and dependent applications; secrets are supplied locally.",
-                    "Disabling a provider may clear its nested configuration; omitted Auth fields remain unchanged.",
                     "First Storage enable requires SK; omission on an enabled component retains its SK only with the same AK.",
                 ],
                 "validation_scope": "Known structural contract only; backend policy and live acceptance remain required.",
             }
+        elif action == "auth_config":
+            notices = Operations._auth_config_notices(body)
         return notices
+
+    @staticmethod
+    def _auth_config_notices(body):
+        body = body if isinstance(body, dict) else {}
+        warnings = []
+        provider_keys = (
+            "github_oauth_provider",
+            "email_oauth_provider",
+            "enable_account_sign_up",
+            "enable_anonymous_users",
+        )
+        if any(key in body for key in provider_keys):
+            warnings.append(
+                "Disabling a provider may clear its nested configuration; omitted Auth fields remain unchanged."
+            )
+        url_keys = ("site_url", "api_external_url", "allow_redirect_urls")
+        if any(key in body for key in url_keys):
+            warnings.append(
+                "Changes to site_url, api_external_url or allow_redirect_urls affect login redirects and email links."
+            )
+        github = body.get("github_oauth_provider")
+        email = body.get("email_oauth_provider")
+        has_secret = (
+            isinstance(github, dict) and "oauth_client_secret" in github
+        ) or (
+            isinstance(email, dict) and isinstance(email.get("smtp_config"), dict)
+        )
+        if has_secret:
+            warnings.append(
+                "Review all changed fields and dependent applications; secrets are supplied locally."
+            )
+        if not warnings:
+            warnings.append("Review all changed fields and dependent applications.")
+        return {
+            "warnings": warnings,
+            "validation_scope": "Known structural contract only; backend policy and live acceptance remain required.",
+        }
 
     async def _reset_key_ready_or_raise(self, path, reset_key_id):
         # Scope the lookup to this application and exact ID. Backend auth remains authoritative.

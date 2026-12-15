@@ -90,16 +90,24 @@ async def bind_supabase_eip(
         confirm,
         plan_id,
     )
-    rows = [
+    result["visual"] = visual.block(
+        "EIP 绑定",
+        visual.table(
+            ["实例 ID（in32）", "EIP 地址", "EIP ID", "状态"],
+            _bind_rows(result, instance_id),
+        ),
+    )
+    return result
+
+
+def _bind_rows(result, instance_id):
+    eip = result.get("eip") if isinstance(result.get("eip"), dict) else {}
+    changes = result.get("changes") if isinstance(result.get("changes"), dict) else {}
+    return [
         [
-            result.get("instance_id"),
-            (result.get("eip") or {}).get("public_ip"),
-            (result.get("eip") or {}).get("public_ip_id"),
+            result.get("instance_id") or instance_id,
+            eip.get("public_ip") or changes.get("public_ip_address"),
+            eip.get("public_ip_id") or changes.get("public_ip_id"),
             result.get("status"),
         ]
     ]
-    result["visual"] = visual.block(
-        "EIP 绑定",
-        visual.table(["实例 ID（in32）", "EIP 地址", "EIP ID", "状态"], rows),
-    )
-    return result

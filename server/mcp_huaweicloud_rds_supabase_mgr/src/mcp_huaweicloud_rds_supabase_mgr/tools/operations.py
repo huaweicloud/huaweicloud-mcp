@@ -704,7 +704,9 @@ async def show_supabase_creation_progress(
 
     Scenario: user watches the two-stage job (instance then application).
     Returns the stage verdict: instance creating, application creating,
-    success, or failure naming the failed stage.
+    success, or failure naming the failed stage. The `scenario` field uses
+    `new_instance` / `existing_instance`, which correspond to `newly_instance`
+    / `existed_instance` in the creation and planning tools.
 
     Args:
         application_id: in32 application ID being created.
