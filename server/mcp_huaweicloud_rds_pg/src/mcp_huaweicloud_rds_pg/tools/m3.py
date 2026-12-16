@@ -427,16 +427,32 @@ async def set_pg_audit_log_policy(
 
 @mcp.tool()
 @guard(risk=ToolRisk.READ)
-async def list_pg_audit_logs(instance_id: str, limit: int = 20) -> dict[str, Any]:
+async def list_pg_audit_logs(
+    instance_id: str,
+    start_time: str | None = None,
+    end_time: str | None = None,
+    offset: int = 0,
+    limit: int = 20,
+) -> dict[str, Any]:
     """
     List SQL audit events (requires audit policy enabled).
 
     Scenario: reviewing who executed which SQL (audit policy enabled).
 
+    Args:
+        instance_id: exact instance id.
+        start_time/end_time: "yyyy-mm-ddThh:mm:ss+0800" - the offset-style
+            timezone is part of the cloud contract (span max 30 days).
+        offset: page offset (0-based, cloud requires it explicitly).
+        limit: page size 1-50.
+
     Returns:
         Paginated audit events.
     """
-    return await LogService().list_audit_logs(instance_id=instance_id, limit=limit)
+    return await LogService().list_audit_logs(
+        instance_id=instance_id, limit=limit, offset=offset,
+        start_time=start_time, end_time=end_time,
+    )
 
 
 # --- P1-9 parameters -----------------------------------------------------------

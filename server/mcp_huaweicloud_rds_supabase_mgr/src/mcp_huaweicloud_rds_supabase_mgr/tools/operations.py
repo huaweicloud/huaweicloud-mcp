@@ -188,9 +188,11 @@ async def wait_operation_job_complete(
         job_id: job identifier to wait for.
         max_attempts: maximum polling attempts (1-600).
         interval_seconds: seconds between attempts (1-300); the total wait
-            (attempts × interval) is capped at 3600 seconds. Creation jobs
-            run 20-25 minutes — use interval_seconds=10 with
-            max_attempts=210 (~35 minutes) for creation-scale tracking.
+            (attempts × interval) is capped at 3600 seconds. Keep one call
+            shorter than the host MCP request timeout (for example
+            interval_seconds=5 with max_attempts=6 is about 30 seconds) and
+            call again as needed; for creation jobs, poll with
+            show_supabase_creation_progress instead of a long single wait.
 
     Returns:
         Final or latest job status.
@@ -702,7 +704,9 @@ async def show_supabase_creation_progress(
 
     Scenario: user watches the two-stage job (instance then application).
     Returns the stage verdict: instance creating, application creating,
-    success, or failure naming the failed stage.
+    success, or failure naming the failed stage. The `scenario` field uses
+    `new_instance` / `existing_instance`, which correspond to `newly_instance`
+    / `existed_instance` in the creation and planning tools.
 
     Args:
         application_id: in32 application ID being created.

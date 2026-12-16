@@ -15,6 +15,12 @@ from pathlib import Path
 from huaweicloud_mcp_core.errors import McpToolError
 
 
+# A plan record in 'submitted' or 'unknown' state stops blocking equivalent
+# intents this many seconds after the plan's expiry. Records whose outcome was
+# never confirmed therefore do not block forever.
+_UNRESOLVED_WINDOW = 86400
+
+
 def fingerprint(scope):
     return hashlib.sha256(
         json.dumps(scope, sort_keys=True, separators=(",", ":")).encode()
@@ -48,6 +54,7 @@ class PlanStore:
             "CREATE TABLE IF NOT EXISTS verification (plan TEXT PRIMARY KEY, checked_at REAL, kind TEXT)"
         )
         db.commit()
+        self._sweep(db)
         try:
             yield db
             db.commit()
@@ -56,6 +63,25 @@ class PlanStore:
             raise
         finally:
             db.close()
+
+    def _sweep(self, db):
+        """Mark stale plan records on connection.
+
+        Expired prepared plans are marked 'expired'. Submitted/unknown records
+        whose plan expiry is older than the unresolved window are marked
+        'unresolved_timeout' and no longer block equivalent intents.
+        """
+        now = time.time()
+        db.execute(
+            "UPDATE plans SET state='expired' WHERE state='prepared' AND expires < ?",
+            (now,),
+        )
+        db.execute(
+            "UPDATE plans SET state='unresolved_timeout'"
+            " WHERE state IN ('submitted','unknown') AND expires < ?",
+            (now - _UNRESOLVED_WINDOW,),
+        )
+        db.commit()
 
     def issue(self, digest, ttl=600):
         plan = secrets.token_urlsafe(24)
@@ -78,16 +104,47 @@ class PlanStore:
                     "Plan missing, changed, expired or already used",
                     hint="Preview again only after reconciling prior executions.",
                 )
-            if db.execute(
-                "SELECT 1 FROM plans WHERE digest=? AND state IN ('submitted','accepted','unknown')",
+            # 'accepted' records do not block. The operation was already
+            # submitted, and each mutation still re-reads the target before
+            # writing. Repeating the same request (for example start/stop
+            # cycles or re-tests) must be allowed.
+            blocker = db.execute(
+                "SELECT id,state,job,expires FROM plans WHERE digest=?"
+                " AND state IN ('submitted','unknown') ORDER BY expires DESC LIMIT 1",
                 (digest,),
-            ).fetchone():
+            ).fetchone()
+            if blocker:
+                age = max(0, int(time.time() - blocker[3]))
                 raise McpToolError(
                     "MCP_GUARDRAIL_BLOCKED",
-                    "Equivalent intent has an unresolved execution",
-                    hint="Reconcile the recorded operation; do not replay or delete its ledger.",
+                    "Equivalent intent has an unresolved execution"
+                    f" (record {blocker[0]}, state {blocker[1]},"
+                    f" job {blocker[2] or 'none'}, {age}s ago)",
+                    hint=(
+                        "Check that job with show_operation_job_status until it"
+                        " reaches a final state; the block is cleared once the job"
+                        " finishes, or automatically after"
+                        f" {_UNRESOLVED_WINDOW // 3600} hours if the job cannot be"
+                        " checked. Verify the result before retrying; do not replay"
+                        " the request or delete ledger records."
+                    ),
                 )
             db.execute("UPDATE plans SET state='submitted' WHERE id=?", (plan,))
+
+    def resolve_job(self, job, resolved_state):
+        """Update ledger records for a job once its final state is known.
+
+        Records in 'accepted', 'submitted' or 'unknown' state that carry the
+        job id are set to 'completed' or 'failed' according to the job state,
+        so they no longer block equivalent intents.
+        """
+        if resolved_state not in ("completed", "failed"):
+            raise ValueError("Invalid resolution state")
+        with self.connect() as db:
+            db.execute(
+                "UPDATE plans SET state=? WHERE job=? AND state IN ('accepted','submitted','unknown')",
+                (resolved_state, job),
+            )
 
     def finish(self, plan, state, job=None):
         if state not in ("accepted", "unknown", "failed"):

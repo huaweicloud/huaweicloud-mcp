@@ -160,3 +160,67 @@ async def test_prefixed_state_path_env_wins_over_legacy(
     store.issue(digest(SCOPE_A))
     assert fresh.exists()
     assert not legacy.exists()
+
+
+async def test_accepted_does_not_block_replay(plans: PlanStore) -> None:
+    """An accepted execution is a resolved outcome: legitimate repeats of the
+    same intent (stop/start cycles, re-applies) must pass claim directly."""
+    plans.issue(digest(SCOPE_A))
+    with plans.connect() as db:
+        db.execute("UPDATE plans SET state='accepted' WHERE digest=?", (digest(SCOPE_A),))
+    second = plans.issue(digest(SCOPE_A))
+    plans.claim(second["plan_id"], digest(SCOPE_A))  # no raise
+
+
+async def test_reconcile_clears_replay_guard(plans: PlanStore) -> None:
+    """Reconcile transitions submitted/unknown to verified, clearing the
+    anti-replay guard for the same digest."""
+    plans.issue(digest(SCOPE_A))
+    # Simulate an unresolved execution (process died before finish)
+    with plans.connect() as db:
+        db.execute("UPDATE plans SET state='submitted' WHERE digest=?", (digest(SCOPE_A),))
+    # Verify claim is blocked
+    second = plans.issue(digest(SCOPE_A))
+    with pytest.raises(McpToolError):
+        plans.claim(second["plan_id"], digest(SCOPE_A))
+    # Reconcile clears it
+    count = plans.reconcile(digest(SCOPE_A))
+    assert count >= 1
+    # Now claim works
+    third = plans.issue(digest(SCOPE_A))
+    plans.claim(third["plan_id"], digest(SCOPE_A))  # no raise
+
+
+async def test_resolve_job_releases_unknown_blocker(plans: PlanStore) -> None:
+    """Observing a job's terminal state releases the rows bound to it."""
+    first = plans.issue(digest(SCOPE_A))
+    plans.claim(first["plan_id"], digest(SCOPE_A))
+    plans.finish(first["plan_id"], "unknown", "job-9")
+    second = plans.issue(digest(SCOPE_A))
+    with pytest.raises(McpToolError):
+        plans.claim(second["plan_id"], digest(SCOPE_A))
+    plans.resolve_job("job-9", "completed")
+    third = plans.issue(digest(SCOPE_A))
+    plans.claim(third["plan_id"], digest(SCOPE_A))  # no raise
+
+
+async def test_unresolved_rows_timeout(plans: PlanStore) -> None:
+    """Crash orphans stop blocking after the unresolved window."""
+    import time as _time
+
+    first = plans.issue(digest(SCOPE_A))
+    plans.claim(first["plan_id"], digest(SCOPE_A))
+    with plans.connect() as db:
+        db.execute(
+            "UPDATE plans SET state='submitted', expires=? WHERE id=?",
+            (_time.time() - 90000, first["plan_id"]),
+        )
+    second = plans.issue(digest(SCOPE_A))
+    plans.claim(second["plan_id"], digest(SCOPE_A))  # auto-released, no raise
+
+
+async def test_reconcile_noop_on_prepared(plans: PlanStore) -> None:
+    """Reconcile does not touch 'prepared' or 'failed' rows."""
+    plans.issue(digest(SCOPE_A))
+    count = plans.reconcile(digest(SCOPE_A))
+    assert count == 0  # prepared is not in the reconcile set

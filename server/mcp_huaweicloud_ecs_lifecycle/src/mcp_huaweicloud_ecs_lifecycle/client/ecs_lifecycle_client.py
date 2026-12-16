@@ -45,16 +45,6 @@ class EcsLifecycleClient:
         if endpoint and not endpoint.startswith(("http://", "https://")):
             endpoint = f"https://{endpoint}"
         self._endpoint = endpoint
-        # Internal test regions (e.g. cn-southwest-242) present a self-signed
-        # certificate over the VPN tunnel. Only skip TLS validation when the
-        # operator explicitly lists this region; off by default and never applied
-        # to unlisted regions, so public regions stay strictly verified. Applies
-        # to every service client (ecs/ims/vpc) built below.
-        self._skip_ssl_verify_regions = {
-            r.strip()
-            for r in os.getenv("HUAWEICLOUD_MCP_SKIP_SSL_VERIFY_REGIONS", "").split(",")
-            if r.strip()
-        }
         if sdk_client is not None:
             # Test seam: every service routes to the injected stub, so no real
             # SDK client (and no IAM round trip for credentials) is constructed.
@@ -99,16 +89,10 @@ class EcsLifecycleClient:
                 # map entry follows https://<service>.<region>.myhuaweicloud.com, so
                 # synthesize on that pattern instead of failing at construction.
                 sdk_region = Region(region_id, self._service_endpoint(service))
-        from huaweicloudsdkcore.http.http_config import HttpConfig
-
-        http_config = HttpConfig.get_default_config()
-        if region_id in self._skip_ssl_verify_regions:
-            http_config.ignore_ssl_verification = True
         return (
             client_cls.new_builder()
             .with_credentials(self._credentials)
             .with_region(sdk_region)
-            .with_http_config(http_config)
             .build()
         )
 
@@ -568,4 +552,24 @@ class EcsLifecycleClient:
             response = self._client.show_job(request)
             return sdk_to_dict(response) or {}
 
+        return await call_sdk(_call)
+
+    # --- Server group lifecycle ---
+
+    async def create_server_group(self, name: str, policy: str = "anti-affinity") -> dict[str, Any]:
+        def _call() -> dict[str, Any]:
+            from huaweicloudsdkecs.v2.model.create_server_group_request import CreateServerGroupRequest
+            from huaweicloudsdkecs.v2.model.create_server_group_option import CreateServerGroupOption
+            body = CreateServerGroupOption(name=name, policies=[policy])
+            req = CreateServerGroupRequest(body=body)
+            resp = self._client.create_server_group(req)
+            return sdk_to_dict(resp) or {}
+        return await call_sdk(_call)
+
+    async def delete_server_group(self, server_group_id: str) -> dict[str, Any]:
+        def _call() -> dict[str, Any]:
+            from huaweicloudsdkecs.v2.model.delete_server_group_request import DeleteServerGroupRequest
+            req = DeleteServerGroupRequest(server_group_id=server_group_id)
+            resp = self._client.delete_server_group(req)
+            return sdk_to_dict(resp) or {}
         return await call_sdk(_call)

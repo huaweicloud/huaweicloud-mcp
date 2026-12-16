@@ -23,6 +23,8 @@ _TOOL_NAMES = {
     "create_on_demand_server",
     "update_server",
     "delete_servers",
+    "create_server_group",
+    "delete_server_group",
 }
 
 _READ_TOOLS = {
@@ -33,8 +35,8 @@ _READ_TOOLS = {
     "list_flavors",
     "list_keypairs",
 }
-_WRITE_TOOLS = {"update_server", "create_server", "create_on_demand_server"}
-_DANGEROUS_TOOLS = {"delete_servers"}
+_WRITE_TOOLS = {"update_server", "create_server", "create_on_demand_server", "create_server_group"}
+_DANGEROUS_TOOLS = {"delete_servers", "delete_server_group"}
 
 # Every tool that can change cloud state must follow the two-call confirm protocol.
 _MUTATING_TOOLS = _WRITE_TOOLS | _DANGEROUS_TOOLS

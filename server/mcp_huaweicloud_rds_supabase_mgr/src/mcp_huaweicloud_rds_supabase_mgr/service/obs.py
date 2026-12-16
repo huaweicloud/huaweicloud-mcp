@@ -29,6 +29,17 @@ class ObsService:
         self.plans = plans or PlanStore()
         self.ledger = ledger  # None disables resource-ledger recording (tests / embedded use)
 
+    @staticmethod
+    def _block_public_note(error):
+        text = str(getattr(error, "message", "") or error)
+        index = text.find("Error:")
+        if index >= 0:
+            text = text[index:]
+        text = " ".join(text.split())
+        if not text:
+            text = getattr(error, "code", "error")
+        return "阻止公共访问设置未成功：" + text[:240] + "——需控制台补设"
+
     def intent_digest(self, method, path, body):
         """Fingerprint a bucket intent against this KooCLI credential, mirroring Network."""
         return fingerprint(
@@ -252,12 +263,11 @@ class ObsService:
                 "put-public-access-block", args=["obs://" + name], flags=[BLOCK_PUBLIC_FLAG]
             )
         except McpToolError as exc:
-            block_note = "阻止公共访问设置未成功：" + str(exc.message)[:100] + "——需控制台补设"
-        lead = "桶已新建（私有/标准/%s/阻止公共访问）" % (
+            block_note = self._block_public_note(exc)
+        lead = "桶已新建（私有/标准/%s）" % (
             "多AZ" if redundancy == "multi_az" else "单AZ"
         )
-        if block_note:
-            lead += "；" + block_note
+        lead += "；阻止公共访问已设置" if block_note is None else "；" + block_note
         return {"bucket": name, "created": True, "note": lead}
 
     async def create_bucket(self, app_name, redundancy="multi_az", confirm=False, plan_id=None):
@@ -316,7 +326,7 @@ class ObsService:
                     "put-public-access-block", args=["obs://" + name], flags=[BLOCK_PUBLIC_FLAG]
                 )
             except McpToolError as exc:
-                block_note = "阻止公共访问设置未成功：" + str(exc.message)[:100] + "——需控制台补设"
+                block_note = self._block_public_note(exc)
             self.plans.finish(plan_id, "accepted")
             lead = (
                 "桶已创建（并已设置阻止公共访问）"

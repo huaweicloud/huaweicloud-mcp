@@ -43,6 +43,27 @@ NEWLY_INSTANCE = {
                     "label": "通用型",
                     "specs": [
                         {
+                            "spec_code": "rds.pg.n1.medium.2",
+                            "vcpus": 2,
+                            "ram": 4,
+                            "instance_mode": "single",
+                            "availability_zones": ["cn-east-3a", "cn-east-3b"],
+                        },
+                        {
+                            "spec_code": "rds.pg.n1.large.4",
+                            "vcpus": 2,
+                            "ram": 8,
+                            "instance_mode": "single",
+                            "availability_zones": ["cn-east-3a"],
+                        },
+                        {
+                            "spec_code": "rds.pg.n1.large.2",
+                            "vcpus": 4,
+                            "ram": 8,
+                            "instance_mode": "single",
+                            "availability_zones": ["cn-east-3a"],
+                        },
+                        {
                             "spec_code": "rds.pg.n1.medium.2.ha",
                             "vcpus": 2,
                             "ram": 4,
@@ -357,7 +378,7 @@ class ArrangementTests(unittest.IsolatedAsyncioTestCase):
         baseline = result["step_modules"]["managed_instance"]["baseline"]
         self.assertEqual(
             baseline["flavor_ref"],
-            "rds.pg.n1.large.4.ha",
+            "rds.pg.n1.large.4",
         )
         self.assertEqual(
             baseline["flavor_match"],
@@ -365,7 +386,7 @@ class ArrangementTests(unittest.IsolatedAsyncioTestCase):
                 "app_flavor_ref": "rds.supabase.n1.large.4",
                 "app_group_type": "general",
                 "app_group_label": "通用型",
-                "matched_spec": "rds.pg.n1.large.4.ha",
+                "matched_spec": "rds.pg.n1.large.4",
                 "match_basis": "group_type+vcpus+ram",
             },
         )
@@ -435,8 +456,28 @@ class ArrangementTests(unittest.IsolatedAsyncioTestCase):
         )
         baseline = result["step_modules"]["managed_instance"]["baseline"]
         self.assertEqual(baseline["flavor_match"]["match_basis"], "group_type")
-        self.assertEqual(baseline["flavor_match"]["matched_spec"], "rds.pg.n1.medium.2.ha")
-        self.assertEqual(baseline["flavor_ref"], "rds.pg.n1.medium.2.ha")
+        self.assertEqual(baseline["flavor_match"]["matched_spec"], "rds.pg.n1.medium.2")
+        self.assertEqual(baseline["flavor_ref"], "rds.pg.n1.medium.2")
+
+    async def test_flavor_match_falls_back_when_same_spec_not_sellable_in_az(self):
+        newly = copy.deepcopy(NEWLY_INSTANCE)
+        general = newly["managed_instance_field_options"]["flavor_ref"]["groups"][0]
+        for spec in general["specs"]:
+            if spec["spec_code"] == "rds.pg.n1.large.4":
+                spec["availability_zones"] = ["cn-east-3b"]
+        result = await self.make(newly=newly).arrangement(
+            "newly_instance",
+            az_code="cn-east-3a",
+            mode="Single",
+            needs_storage=False,
+            needs_public_access=False,
+            needs_ssl=False,
+        )
+        baseline = result["step_modules"]["managed_instance"]["baseline"]
+        self.assertEqual(baseline["flavor_ref"], "rds.pg.n1.medium.2")
+        self.assertEqual(baseline["flavor_match"]["matched_spec"], "rds.pg.n1.medium.2")
+        self.assertEqual(baseline["flavor_match"]["match_basis"], "recommended_fallback")
+        self.assertIn("fallback_reason", baseline["flavor_match"])
 
     async def test_volume_prefers_essd_when_compatible(self):
         newly = copy.deepcopy(NEWLY_INSTANCE)
@@ -642,7 +683,7 @@ class ArrangementTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             flavor["group_types"],
             [
-                {"group_type": "general", "label": "通用型", "spec_count": 3},
+                {"group_type": "general", "label": "通用型", "spec_count": 6},
                 {"group_type": "dedicated", "label": "专属型", "spec_count": 1},
             ],
         )

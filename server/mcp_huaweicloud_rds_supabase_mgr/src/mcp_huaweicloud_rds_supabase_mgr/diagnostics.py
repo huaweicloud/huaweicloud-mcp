@@ -18,6 +18,31 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 
+def _endpoint_valid(raw):
+    # Optional: an unset endpoint is derived from HUAWEICLOUD_REGION at runtime.
+    if not raw:
+        return True
+    try:
+        url = urlsplit(raw)
+    except ValueError:
+        return False
+    return bool(
+        url.scheme == "https"
+        and url.hostname
+        and not url.username
+        and not url.password
+        and not url.query
+        and not url.fragment
+        and url.path in ("", "/")
+        and (url.port is None or 1 <= url.port <= 65535)
+    )
+
+
+def _project_valid(raw):
+    # Optional: an unset project is discovered via IAM at runtime.
+    return not raw or bool(re.fullmatch(r"[A-Za-z0-9_-]{1,128}", raw))
+
+
 def configuration_report():
     checks = {"python_supported": sys.version_info >= (3, 10)}
     packages = {}
@@ -39,23 +64,10 @@ def configuration_report():
             continue
     packages["mcp-huaweicloud-rds-supabase-mgr"] = self_version
     checks["dependencies_present"] = all(packages.values())
-    try:
-        url = urlsplit(os.getenv("HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENDPOINT", ""))
-        checks["endpoint_valid"] = bool(
-            url.scheme == "https"
-            and url.hostname
-            and not url.username
-            and not url.password
-            and not url.query
-            and not url.fragment
-            and url.path in ("", "/")
-            and (url.port is None or 1 <= url.port <= 65535)
-        )
-    except ValueError:
-        checks["endpoint_valid"] = False
-    checks["project_valid"] = bool(
-        re.fullmatch(r"[A-Za-z0-9_-]{1,128}", os.getenv("HUAWEICLOUD_PROJECT_ID", ""))
+    checks["endpoint_valid"] = _endpoint_valid(
+        os.getenv("HUAWEICLOUD_MCP_RDS_SUPABASE_MGR_ENDPOINT", "")
     )
+    checks["project_valid"] = _project_valid(os.getenv("HUAWEICLOUD_PROJECT_ID", ""))
     ak, sk, sts = (
         os.getenv(key, "")
         for key in (

@@ -922,8 +922,9 @@ def render_eip(result):
             "空闲 EIP（选定其一可直接绑定，不新建）",
             table(["ID", "地址", "别名", "状态", "带宽 M", "计费"], rows),
         )
+    view = _dict(result.get("eip")) or result
     rows = [
-        [key, result.get(key)]
+        [key, view.get(key)]
         for key in (
             "id",
             "public_ip_address",

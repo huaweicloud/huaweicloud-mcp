@@ -220,6 +220,23 @@ class EipBindTests(unittest.IsolatedAsyncioTestCase):
             )
         self.assertEqual(self.service.plans.inspect(preview["plan_id"])["state"], "failed")
 
+    def test_bind_visual_rows_cover_preview_and_accepted_shapes(self):
+        from mcp_huaweicloud_rds_supabase_mgr.tools.eip import _bind_rows
+
+        preview = {
+            "status": "confirmation_required",
+            "changes": {"is_bind": True, "public_ip_id": EIP_ID, "public_ip_address": IP},
+        }
+        self.assertEqual(
+            _bind_rows(preview, APP), [[APP, IP, EIP_ID, "confirmation_required"]]
+        )
+        accepted = {
+            "status": "accepted",
+            "instance_id": APP,
+            "eip": {"public_ip": IP, "public_ip_id": EIP_ID},
+        }
+        self.assertEqual(_bind_rows(accepted, APP), [[APP, IP, EIP_ID, "accepted"]])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -79,10 +79,10 @@ async def list_flavors(
 @mcp.tool()
 @guard(risk=ToolRisk.READ)
 async def list_keypairs(limit: int = 20) -> dict[str, Any]:
-    """List existing SSH key pairs to pick a key_name for create_server.
+    """Query existing SSH key pairs available in the region (read-only lookup, does NOT create servers).
 
-    Scenario: the user wants key-based login — call this first, confirm a
-    key exists, and pass its name as key_name. If none exists, fall back to
+    Scenario: the user explicitly asks to list or browse their SSH key pairs — call this first to find a key_name, confirm a
+    key exists, and pass it to create_on_demand_server or create_server. If none exists, fall back to
     admin_pass and say so in the preview.
 
     Args:

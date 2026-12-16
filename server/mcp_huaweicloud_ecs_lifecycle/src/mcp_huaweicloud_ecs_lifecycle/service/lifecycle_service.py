@@ -686,3 +686,35 @@ class EcsLifecycleService:
                 "MCP_INVALID_ARGS",
                 f"eip_bandwidth must be between {low} and {high} Mbit/s.",
             )
+
+    # --- Server group lifecycle ---
+
+    async def create_server_group(
+        self, *, name: str, policy: str = "anti-affinity", confirm: bool = False,
+    ) -> dict[str, Any]:
+        if not name:
+            raise McpToolError("MCP_INVALID_ARGS", "name is required.")
+        if policy not in ("anti-affinity", "affinity"):
+            raise McpToolError("MCP_INVALID_ARGS", "policy must be anti-affinity or affinity.")
+        if not confirm:
+            return {
+                "confirmation_required": True,
+                "preview": {"operation": "create_server_group", "name": name, "policy": policy},
+                "message": f"Creating server group {name} with {policy} policy. {_CONFIRM_SUFFIX}",
+            }
+        result = await self._client.create_server_group(name, policy)
+        return {"server_group": result, "created": True}
+
+    async def delete_server_group(
+        self, *, server_group_id: str, confirm: bool = False,
+    ) -> dict[str, Any]:
+        if not server_group_id:
+            raise McpToolError("MCP_INVALID_ARGS", "server_group_id is required.")
+        if not confirm:
+            return {
+                "confirmation_required": True,
+                "preview": {"operation": "delete_server_group", "server_group_id": server_group_id},
+                "message": f"Deleting server group {server_group_id}. {_CONFIRM_SUFFIX}",
+            }
+        await self._client.delete_server_group(server_group_id)
+        return {"server_group_id": server_group_id, "deleted": True}

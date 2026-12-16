@@ -31,8 +31,8 @@ async def create_supabase_eip(
     bandwidth (bandwidth-billed: heavy or steady traffic) or traffic
     (traffic-billed: low or bursty traffic; bandwidth acts as peak cap with a
     300 Mbps per-EIP ceiling) — no default; a missing value is rejected.
-    Bandwidth size is likewise a user decision (bandwidth 5-1000 / traffic
-    5-300). The preview shows the pricing scheme (cost = bandwidth/traffic
+    Bandwidth size is likewise a user decision (bandwidth 1-1000 / traffic
+    1-300). The preview shows the pricing scheme (cost = bandwidth/traffic
     fee + IP retention fee; unit prices follow the official price page).
     The response includes a visual chart.
 
@@ -90,16 +90,24 @@ async def bind_supabase_eip(
         confirm,
         plan_id,
     )
-    rows = [
+    result["visual"] = visual.block(
+        "EIP 绑定",
+        visual.table(
+            ["实例 ID（in32）", "EIP 地址", "EIP ID", "状态"],
+            _bind_rows(result, instance_id),
+        ),
+    )
+    return result
+
+
+def _bind_rows(result, instance_id):
+    eip = result.get("eip") if isinstance(result.get("eip"), dict) else {}
+    changes = result.get("changes") if isinstance(result.get("changes"), dict) else {}
+    return [
         [
-            result.get("instance_id"),
-            (result.get("eip") or {}).get("public_ip"),
-            (result.get("eip") or {}).get("public_ip_id"),
+            result.get("instance_id") or instance_id,
+            eip.get("public_ip") or changes.get("public_ip_address"),
+            eip.get("public_ip_id") or changes.get("public_ip_id"),
             result.get("status"),
         ]
     ]
-    result["visual"] = visual.block(
-        "EIP 绑定",
-        visual.table(["实例 ID（in32）", "EIP 地址", "EIP ID", "状态"], rows),
-    )
-    return result

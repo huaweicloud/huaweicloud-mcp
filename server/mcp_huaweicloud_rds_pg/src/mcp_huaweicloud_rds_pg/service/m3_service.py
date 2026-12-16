@@ -367,10 +367,17 @@ class LogService:
             plan_id=plan_id,
         )
 
-    async def list_audit_logs(self, *, instance_id: str, limit: int) -> dict[str, Any]:
+    async def list_audit_logs(
+        self, *, instance_id: str, limit: int, offset: int = 0,
+        start_time: str | None = None, end_time: str | None = None,
+    ) -> dict[str, Any]:
         limit = clamp_limit(limit)
         response = await self._client.list_auditlogs(
-            instance_id=instance_id, limit=limit
+            instance_id=instance_id,
+            start_time=start_time,
+            end_time=end_time,
+            offset=max(0, offset),
+            limit=limit,
         )
         logs = response.get("audit_logs") or []
         return page_result(logs, total=response.get("total") or len(logs))

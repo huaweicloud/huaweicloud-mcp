@@ -45,3 +45,35 @@ class LatestContractsTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(result["completion_verified"])
         self.assertIn("old key ID", " ".join(result["follow_up"]))
         self.assertEqual(result["execution"], "not_executed")
+
+    async def test_auth_config_preview_warnings_match_changed_fields(self):
+        url_only = await self.service.mutate(
+            "app", "auth_config", {"api_external_url": "http://1.95.197.91:8443"}
+        )
+        url_text = " ".join(url_only["warnings"])
+        self.assertIn("api_external_url", url_text)
+        self.assertNotIn("Disabling a provider", url_text)
+        self.assertNotIn("First Storage", url_text)
+        self.assertNotIn("secrets are supplied", url_text)
+
+        provider = await self.service.mutate(
+            "app",
+            "auth_config",
+            {
+                "github_oauth_provider": {
+                    "enable_github": True,
+                    "oauth_client_id": "client-id",
+                    "oauth_client_secret": "client-secret",
+                    "redirect_uri": "http://1.95.197.91:8443",
+                }
+            },
+        )
+        provider_text = " ".join(provider["warnings"])
+        self.assertIn("Disabling a provider", provider_text)
+        self.assertIn("secrets are supplied", provider_text)
+        self.assertNotIn("First Storage", provider_text)
+
+        storage = await self.service.mutate("app", "storage", {"enabled": False})
+        storage_text = " ".join(storage["warnings"])
+        self.assertIn("First Storage", storage_text)
+        self.assertNotIn("Disabling a provider", storage_text)

@@ -29,6 +29,10 @@ from huaweicloud_mcp_core.errors import McpToolError
 
 PLAN_TTL_SECONDS = 600  # previews are valid for 10 minutes, single use
 
+# Crash orphans ('submitted' rows whose finish() never ran) and unobserved
+# 'unknown' outcomes stop blocking equivalent intents after this window.
+_UNRESOLVED_WINDOW_SECONDS = 86400
+
 
 def intent_digest(scope: dict[str, Any]) -> str:
     """Stable digest of a write intent.
@@ -77,6 +81,7 @@ class PlanStore:
             " (plan TEXT PRIMARY KEY, checked_at REAL, kind TEXT)"
         )
         db.commit()
+        self._sweep(db)
         try:
             yield db
             db.commit()
@@ -85,6 +90,26 @@ class PlanStore:
             raise
         finally:
             db.close()
+
+    def _sweep(self, db: sqlite3.Connection) -> None:
+        """Opportunistic ledger maintenance on every connection.
+
+        Expired prepared plans become 'expired' (they never blocked equivalent
+        intents, this only keeps the table honest); submitted/unknown records
+        older than the unresolved window become 'unresolved_timeout' so crash
+        orphans and unobserved outcomes stop blocking after a bounded time.
+        """
+        now = time.time()
+        db.execute(
+            "UPDATE plans SET state='expired' WHERE state='prepared' AND expires < ?",
+            (now,),
+        )
+        db.execute(
+            "UPDATE plans SET state='unresolved_timeout'"
+            " WHERE state IN ('submitted','unknown') AND expires < ?",
+            (now - _UNRESOLVED_WINDOW_SECONDS,),
+        )
+        db.commit()
 
     def issue(self, digest: str, ttl: int = PLAN_TTL_SECONDS) -> dict[str, Any]:
         plan = secrets.token_urlsafe(24)
@@ -98,8 +123,16 @@ class PlanStore:
     def claim(self, plan: str, digest: str) -> None:
         """Validate and consume a plan: exists, digest matches, unexpired, unused.
 
-        Rejects when an equivalent intent already has an unresolved execution
-        (submitted/accepted/unknown) - the anti-replay defense for async RDS jobs.
+        Anti-replay: rejects when an equivalent intent has an execution whose
+        outcome is still unresolved ('submitted' / 'unknown') - the defense
+        against blind retries of timed-out async RDS submissions. 'accepted'
+        rows no longer block: a finished execution is a resolved outcome, and
+        legitimate repeats of the same intent (stop/start cycles, re-tests,
+        re-applied config) must pass; the cloud-side target re-read before
+        mutation remains the in-flight guard.
+        Exit paths for a blocking row: resolve_job(job_id, state) once the
+        prior job's terminal state is observed, the unresolved window
+        auto-release, or reconcile(digest) after manual verification.
         """
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
@@ -112,16 +145,25 @@ class PlanStore:
                     "Plan missing, changed, expired or already used",
                     hint="Preview again only after reconciling prior executions.",
                 )
-            if db.execute(
-                "SELECT 1 FROM plans WHERE digest=?"
-                " AND state IN ('submitted','accepted','unknown')",
+            blocker = db.execute(
+                "SELECT id,state,job,expires FROM plans WHERE digest=?"
+                " AND state IN ('submitted','unknown')"
+                " ORDER BY expires DESC LIMIT 1",
                 (digest,),
-            ).fetchone():
+            ).fetchone()
+            if blocker:
+                age = max(0, int(time.time() - blocker[3]))
                 raise McpToolError(
                     "MCP_GUARDRAIL_BLOCKED",
-                    "Equivalent intent has an unresolved execution",
+                    "Equivalent intent has an unresolved execution"
+                    f" (prior record {blocker[0]}, state {blocker[1]},"
+                    f" job {blocker[2] or 'n/a'}, recorded ~{age}s ago)",
                     hint=(
-                        "Reconcile the recorded operation; do not replay or delete its ledger."
+                        "Observe that job with show_pg_instance_job to its"
+                        " terminal state to resolve it; records without a job id"
+                        " or left unobserved auto-release after the unresolved"
+                        f" window ({_UNRESOLVED_WINDOW_SECONDS}s). Reconcile the"
+                        " outcome; do not replay or delete ledger rows."
                     ),
                 )
             db.execute("UPDATE plans SET state='submitted' WHERE id=?", (plan,))
@@ -133,6 +175,42 @@ class PlanStore:
             db.execute(
                 "UPDATE plans SET state=?,job=? WHERE id=? AND state='submitted'",
                 (state, job, plan),
+            )
+
+    def reconcile(self, digest: str) -> int:
+        """Mark all resolved executions for a digest as verified.
+
+        Manual exit path for unresolved rows that block legitimate re-runs of
+        the same intent. After the caller has confirmed the prior execution's
+        outcome (job completed, resource verified), calling reconcile clears
+        the replay guard for that digest so the same operation can be
+        re-previewed and re-submitted.
+
+        Returns the number of rows transitioned to 'verified'.
+        """
+        with self.connect() as db:
+            cursor = db.execute(
+                "UPDATE plans SET state='verified'"
+                " WHERE digest=? AND state IN ('submitted','accepted','unknown')",
+                (digest,),
+            )
+            return cursor.rowcount
+
+    def resolve_job(self, job: str, resolved_state: str) -> None:
+        """Mark ledger rows bound to a job as resolved once its terminal state is observed.
+
+        Called from job observation: 'accepted'/'submitted'/'unknown' rows
+        carrying the job id become 'completed' (job succeeded) or 'failed'
+        (job failed), which releases the equivalent-intent guard while
+        keeping the record.
+        """
+        if resolved_state not in ("completed", "failed"):
+            raise ValueError("Invalid resolution state")
+        with self.connect() as db:
+            db.execute(
+                "UPDATE plans SET state=? WHERE job=?"
+                " AND state IN ('accepted','submitted','unknown')",
+                (resolved_state, job),
             )
 
     def record(self, plan: str) -> dict[str, Any]:

@@ -344,14 +344,23 @@ class LogMixin:
         return await guarded_call("set_auditlog_policy", _call)
 
     async def list_auditlogs(
-        self, *, instance_id: str, limit: int
+        self, *, instance_id: str, start_time: str | None, end_time: str | None,
+        limit: int, offset: int = 0
     ) -> dict[str, Any]:
         def _call() -> dict[str, Any]:
             from huaweicloudsdkrds.v3.model.list_auditlogs_request import (
                 ListAuditlogsRequest,
             )
 
-            request = ListAuditlogsRequest(instance_id=instance_id, limit=str(limit))
+            # The audit endpoint rejects a request without an explicit
+            # offset (DBS.280001) - always send one, defaulting to 0.
+            request = ListAuditlogsRequest(
+                instance_id=instance_id,
+                start_time=start_time,
+                end_time=end_time,
+                offset=offset,
+                limit=str(limit),
+            )
             try:
                 return cast(
                     dict[str, Any], _to_dict(self._client.list_auditlogs(request))
@@ -560,6 +569,11 @@ class ExtensionMixin:
         return await guarded_call("delete_pg_extension", _call)
 
 
+# RDS instances publish their CES metrics under this dimension name; both
+# metric queries and alarm rules must use it for the metric to resolve.
+_RDS_DIMENSION_NAME = "rds_cluster_id"
+
+
 class CesClient:
     """Thin CES SDK wrapper (monitoring channel, v1 API)."""
 
@@ -595,7 +609,7 @@ class CesClient:
         # instances the dimension name is rds_cluster_id. A bare instance id
         # returns 400 ces.0013.
         if "," not in dim_0:
-            dim_0 = f"rds_cluster_id,{dim_0}"
+            dim_0 = f"{_RDS_DIMENSION_NAME},{dim_0}"
         def _call() -> dict[str, Any]:
             import time as _time
 
@@ -635,10 +649,15 @@ class CesClient:
                 CreateMetricDimension,
             )
 
+            # RDS metrics publish under the rds_cluster_id dimension (same
+            # contract as show_metric_data above); an alarm whose dimension
+            # name does not match the metric's is rejected by CES.
             metric = CreateAlarmMetric(
                 namespace=namespace,
                 metric_name=metric_name,
-                dimensions=[CreateMetricDimension(name="instance_id", value=dim_0)],
+                dimensions=[
+                    CreateMetricDimension(name=_RDS_DIMENSION_NAME, value=dim_0)
+                ],
             )
             body = CreateAlarmRequestBody(
                 alarm_name=name,
@@ -652,6 +671,13 @@ class CesClient:
                     unit="%",
                     value=float(value),
                 ),
+                # ces.0014 fix: these fields are required by the CES v1
+                # create-alarm API even though the SDK model marks them
+                # optional - alarm_enabled=true enables the rule,
+                # alarm_action_enabled=false means no notification channel
+                # (the caller can add SMN topics later via the console).
+                alarm_enabled=True,
+                alarm_action_enabled=False,
             )
             request = CreateAlarmRequest(body=body)
             try:

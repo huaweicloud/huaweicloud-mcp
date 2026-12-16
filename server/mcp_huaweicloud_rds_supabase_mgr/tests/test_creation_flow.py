@@ -447,6 +447,7 @@ class CreationFlowTests(unittest.IsolatedAsyncioTestCase):
         preview = await self.flow.with_new_instance("new")
         self.push_subnets()
         result = await self.flow.with_new_instance("new", confirm=True, plan_id=preview["plan_id"])
+        self.assertEqual(result["scenario"], "newly_instance")
         self.assertEqual(
             [g["name"] for g in self.network.groups], ["supabase-app-sg", "supabase-db-sg"]
         )
